@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <title>Validade dos produtos</title>
+    <meta
+      name="claude:search"
+      content="Tabela de validade de produtos de confeitaria, como palha italiana, brownies e bolachas. Permite pesquisar por nome e categoria, calcular a data de vencimento e criar, editar ou excluir produtos."
+    />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <div class="w">
+        <h1>Validade dos produtos</h1>
+        <div class="bar"><button id="login">Entrar (equipe)</button></div>
+        <div class="bar" id="st"></div>
+      </div>
+    </header>
+    <main class="w">
+      <div class="bar">
+        <input
+          id="q"
+          type="search"
+          placeholder="Pesquisar produto ou categoria"
+          aria-label="Pesquisar"
+        />
+        <select id="tipo" aria-label="Conservação">
+          <option value="">Toda conservação</option>
+        </select>
+        <select id="ord" aria-label="Ordenar">
+          <option value="">Ordem da tabela</option>
+          <option value="1">Vence primeiro</option>
+          <option value="-1">Dura mais</option>
+        </select>
+        <button class="p ad" id="novo">Novo produto</button
+        ><button class="ad" id="nc">Nova categoria</button>
+      </div>
+      <div class="bar" id="chips"></div>
+      <div class="bar ad" id="cta" hidden>
+        <button id="ren">Renomear categoria</button
+        ><button id="del">Excluir categoria</button>
+      </div>
+      <div class="v" id="n" aria-live="polite"></div>
+      <div id="list"></div>
+      <p>
+        <button class="ad" id="reset" hidden>Importar tabela original</button>
+      </p>
+    </main>
+    <dialog id="dlg">
+      <form method="dialog" id="f">
+        <h2 id="ft"></h2>
+        <label>Nome<input name="n" required /></label>
+        <label>Categoria<input name="c" list="cats" required /></label
+        ><datalist id="cats"></datalist>
+        <label>Conservação<select name="t"></select></label>
+        <label
+          >Duração em dias (vazio se ainda não definida)<input
+            name="v"
+            type="number"
+            min="1"
+            step="1"
+        /></label>
+        <div class="bar">
+          <button class="p">Salvar produto</button
+          ><button type="button" id="no">Cancelar</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="det">
+      <h2 id="dn"></h2>
+      <p id="di" class="v"></p>
+      <img id="dimg" alt="" hidden />
+      <div class="bar">
+        <button class="ad" id="df">Adicionar foto</button
+        ><button class="ad" id="dr">Remover foto</button>
+      </div>
+      <label>Data de fabricação<input type="date" id="fab" /></label>
+      <div id="dv" aria-live="polite"></div>
+      <div class="bar">
+        <button class="p" id="ok">Concluir</button
+        ><button class="ad" id="de">Editar produto</button
+        ><button class="ad" id="dd">Duplicar</button>
+      </div>
+    </dialog>
+    <input type="file" id="file" accept="image/*" hidden />
+    <dialog id="cd">
+      <form method="dialog" id="cform">
+        <h2 id="ct"></h2>
+        <label>Nome da categoria<input name="nome" required /></label>
+        <div class="bar">
+          <button class="p">Salvar categoria</button
+          ><button type="button" id="cn">Cancelar</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="lg">
+      <form method="dialog" id="lf">
+        <h2>Entrar</h2>
+        <label>E-mail<input name="email" type="email" required /></label
+        ><label>Senha<input name="senha" type="password" required /></label>
+        <p id="le" class="bad" aria-live="polite"></p>
+        <div class="bar">
+          <button class="p">Entrar</button
+          ><button type="button" id="ln">Cancelar</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="cf">
+      <p id="cm"></p>
+      <div class="bar">
+        <button class="p" id="sim">Confirmar</button
+        ><button id="nao">Cancelar</button>
+      </div>
+    </dialog>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>
