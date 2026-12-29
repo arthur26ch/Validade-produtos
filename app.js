@@ -5,6 +5,7 @@ import {
   doc,
   onSnapshot,
   writeBatch,
+  deleteDoc,
   setDoc,
   getDoc,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -187,18 +188,6 @@ function draw() {
   const cats = todas();
   if (!cats.includes(cat)) cat = "";
   $("#cta").hidden = !cat;
-  const n = (k) => P.filter((p) => info(p)?.s === k).length;
-  $("#st").innerHTML = [
-    ["", "Todos os produtos", P.length],
-    ["bad", "Vencidos", n("bad")],
-    ["warn", "Vencem em até 5 dias", n("warn")],
-    ["good", "Dentro da validade", n("good")],
-  ]
-    .map(
-      (x) =>
-        `<button data-s="${x[0]}" class="${sit === x[0] ? "on" : ""}">${x[1]}: ${x[2]}</button>`,
-    )
-    .join("");
   $("#chips").innerHTML = ["", ...cats]
     .map(
       (c) =>
@@ -213,7 +202,6 @@ function draw() {
     (p) =>
       (!cat || p.c === cat) &&
       (!t || p.t === t) &&
-      (!sit || info(p)?.s === sit) &&
       norm(p.n + " " + p.c).includes(q),
   );
   if (o) L.sort((a, b) => !a.v - !b.v || o * (a.v - b.v));
@@ -394,14 +382,6 @@ $("#dd").onclick = () => {
   $("#det").close();
   abrir(p);
 };
-$("#st").onclick = (e) => {
-  const k = e.target.dataset.s;
-  if (k !== undefined) {
-    sit = k;
-    draw();
-    animar();
-  }
-};
 let velha = "";
 const cform = $("#cform");
 const abrirCat = (v) => {
@@ -526,3 +506,141 @@ $("#lf").onsubmit = async (e) => {
     $("#le").textContent = "Não foi possível entrar. Confira e-mail e senha.";
   }
 };
+
+// ===== Lotes (qualquer visitante pode criar, editar e excluir) =====
+let lotes = [],
+  loteId = null;
+const data = (iso) => new Date(iso + "T12:00").toLocaleDateString("pt-BR");
+const produto = (id) => P.find((p) => String(p.id) === String(id));
+
+function vencimento() {
+  const p = produto($("#lp").value),
+    f = $("#lfab").value;
+  if (!p || !p.v || !f) return "";
+  const d = new Date(f + "T12:00");
+  d.setDate(d.getDate() + p.v);
+  return d.toISOString().slice(0, 10);
+}
+function previa() {
+  const p = produto($("#lp").value),
+    v = vencimento();
+  $("#lv").textContent = v
+    ? "Validade: " + data(v)
+    : p && !p.v
+      ? "Este produto ainda não tem duração cadastrada."
+      : "Escolha o produto e a fabricação.";
+}
+function desenharLotes() {
+  const q = norm($("#lq").value);
+  const hoje = new Date();
+  hoje.setHours(12, 0, 0, 0);
+  const L = lotes
+    .filter((l) =>
+      norm(l.lote + " " + (produto(l.prod)?.n || l.nome)).includes(q),
+    )
+    .sort((x, y) => x.venc.localeCompare(y.venc));
+  $("#llist").innerHTML =
+    L.map((l) => {
+      const p = produto(l.prod);
+      const r = Math.round((new Date(l.venc + "T12:00") - hoje) / 864e5);
+      const [s, txt] =
+        r < 0
+          ? ["bad", "Vencido"]
+          : r === 0
+            ? ["warn", "Vence hoje"]
+            : [
+                r <= 5 ? "warn" : "good",
+                r === 1 ? "Falta 1 dia" : `Faltam ${r} dias`,
+              ];
+      return `<div class="lote">${p?.img ? `<img src="${esc(p.img)}" alt="">` : '<span class="sem">sem foto</span>'}
+      <div><b>Lote ${esc(l.lote)}</b><div>${esc(p ? p.n : l.nome)}</div><div class="v">${esc(p?.c || "")}</div></div>
+      <div><span class="v">Fabricação</span><br>${data(l.f)}</div>
+      <div class="${s}"><span class="v">Validade</span><br><b>${data(l.venc)}</b><br>${txt}</div>
+      <div><button data-le="${esc(l.id)}">Editar</button> <button data-lx="${esc(l.id)}">Excluir</button></div></div>`;
+    }).join("") || "<p>Nenhum lote encontrado.</p>";
+}
+function abrirLote(l) {
+  loteId = l?.id || null;
+  $("#lform").reset();
+  $("#ltit").textContent = l ? "Editar lote" : "Novo lote";
+  $("#lp").innerHTML =
+    '<option value="">Escolha o produto</option>' +
+    todas()
+      .map(
+        (cat) =>
+          `<optgroup label="${esc(cat)}">` +
+          P.filter((p) => p.c === cat)
+            .map((p) => `<option value="${p.id}">${esc(p.n)}</option>`)
+            .join("") +
+          "</optgroup>",
+      )
+      .join("");
+  if (l) {
+    $("#lnome").value = l.lote;
+    $("#lp").value = l.prod;
+    $("#lfab").value = l.f;
+  }
+  previa();
+  $("#ld").showModal();
+}
+function aba(nome) {
+  $("#aba-produtos").hidden = nome !== "produtos";
+  $("#aba-lotes").hidden = nome !== "lotes";
+  document
+    .querySelectorAll("[data-aba]")
+    .forEach((b) => b.classList.toggle("on", b.dataset.aba === nome));
+  if (nome === "lotes") desenharLotes();
+}
+document
+  .querySelectorAll("[data-aba]")
+  .forEach((b) => (b.onclick = () => aba(b.dataset.aba)));
+$("#lnovo").onclick = () => abrirLote();
+$("#lcancel").onclick = () => $("#ld").close();
+$("#lq").oninput = desenharLotes;
+$("#lp").onchange = $("#lfab").onchange = previa;
+
+if (db) {
+  const falhaLote = () =>
+    ($("#lmsg").textContent =
+      "Não foi possível acessar os lotes. Confira as regras do Firestore.");
+  onSnapshot(
+    collection(db, "lotes"),
+    (s) => {
+      lotes = s.docs.map((d) => ({ ...d.data(), id: d.id }));
+      desenharLotes();
+    },
+    falhaLote,
+  );
+  onSnapshot(collection(db, "produtos"), () => setTimeout(desenharLotes));
+
+  $("#lform").onsubmit = (e) => {
+    const venc = vencimento(),
+      p = produto($("#lp").value),
+      lote = $("#lnome").value.trim();
+    if (!venc || !lote) {
+      e.preventDefault();
+      previa();
+      return;
+    }
+    const ref = loteId
+      ? doc(db, "lotes", loteId)
+      : doc(collection(db, "lotes"));
+    setDoc(ref, {
+      lote,
+      prod: String(p.id),
+      nome: p.n,
+      f: $("#lfab").value,
+      venc,
+    }).catch(falhaLote);
+  };
+  $("#llist").onclick = (e) => {
+    const d = e.target.dataset;
+    const l = lotes.find((x) => x.id === (d.le || d.lx));
+    if (!l) return;
+    if (d.le) abrirLote(l);
+    else
+      perguntar(`Excluir o lote "${l.lote}"?`, () =>
+        deleteDoc(doc(db, "lotes", l.id)).catch(falhaLote),
+      );
+  };
+}

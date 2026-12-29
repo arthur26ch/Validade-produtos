@@ -305,3 +305,39 @@ button:active {
 body:not(.adm) .ad {
   display: none !important;
 }
+
+/* Lotes */
+#lq {
+  flex: 1 1 220px;
+}
+.lote {
+  display: grid;
+  grid-template-columns: 64px 1.4fr 1fr 1fr auto;
+  gap: 12px;
+  align-items: center;
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
+  padding: 12px;
+}
+.lote img,
+.lote .sem {
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: 10px;
+}
+.lote .sem {
+  display: grid;
+  place-items: center;
+  border: 1px dashed var(--line);
+  font-size: 0.7rem;
+  color: var(--mute);
+}
+@media (max-width: 700px) {
+  .lote {
+    grid-template-columns: 64px 1fr 1fr;
+  }
+  .lote > :nth-child(n + 4) {
+    grid-column: 2 / -1;
+  }
+}
