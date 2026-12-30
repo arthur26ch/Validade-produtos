@@ -953,7 +953,7 @@ $("#ppdf").onclick = async () => {
           g.itens
             .map(
               (i) =>
-                `<div class="fl">${miniatura(i.p)}<b>${esc(i.p.n)}</b><div><strong>${i.bons}</strong> na loja<br><small>mínimo ${i.min}</small></div></div>`,
+                `<div class="fl">${miniatura(i.p)}<b>${esc(i.p.n)}</b><div><strong>${i.bons}</strong> na loja</div></div>`,
             )
             .join(""),
       )
@@ -1036,7 +1036,7 @@ $("#pimg").onclick = async () => {
           escrever(t, 175, y + 76 - (nome.length - 1) * 19 + k * 38, 600, 32),
         );
         escrever(String(i.bons), L - 40, y + 62, 800, 52, "#2e1a14", "right");
-        escrever("na loja (mín. " + i.min + ")", L - 40, y + 100, 400, 24, "#76635e", "right");
+        escrever("na loja", L - 40, y + 100, 400, 24, "#76635e", "right");
         caixa("#eeded1", 40, y + 130, L - 80, 2);
         y += 132;
       }
