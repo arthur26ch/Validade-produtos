@@ -780,7 +780,7 @@ header {
 }
 #dimg {
   display: block;
-  width: min(100%, 240px);
+  width: min(100%, 160px);
   max-height: none;
   margin: 0 auto 8px;
 }
@@ -858,4 +858,53 @@ header {
 }
 #cgrade .sel {
   border-color: var(--ink);
+}
+
+/* Caixas de marcar (Estendida) */
+label.marcar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+label.marcar[hidden] {
+  display: none;
+}
+label.marcar input,
+.est.sel input {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  margin: 0;
+  accent-color: #8a5200;
+}
+input:disabled {
+  opacity: 0.6;
+}
+
+/* Zerar estoque */
+.perigo {
+  color: #c0362c;
+  border-color: #c0362c;
+  font-weight: 600;
+}
+:root[data-theme="dark"] .perigo {
+  color: #ff8a7e;
+  border-color: #ff8a7e;
+}
+
+/* Seleção na aba Produção */
+label.est.sel {
+  grid-template-columns: 64px 1fr auto auto;
+  font-size: 1rem;
+  cursor: pointer;
+}
+label.est.sel > * {
+  margin: 0;
+  width: auto;
+}
+label.est.sel .mini {
+  width: 64px;
+}
+label.est.sel input {
+  width: 22px;
 }

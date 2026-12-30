@@ -94,6 +94,7 @@ let P = base(),
   ok;
 let antigo = null,
   F = {},
+  X = {},
   remoto = {},
   adm = false,
   db,
@@ -105,6 +106,9 @@ try {
 try {
   F = JSON.parse(localStorage.getItem("validade-fab")) || {};
 } catch (e) {}
+try {
+  X = JSON.parse(localStorage.getItem("validade-estendida")) || {};
+} catch (e) {}
 P = [];
 const dados = (p) => ({
   c: p.c,
@@ -113,7 +117,19 @@ const dados = (p) => ({
   v: p.v || null,
   img: p.img || "",
   o: p.o ?? p.id,
+  // só grava "ext" em quem tem (ou já teve) a opção Estendida
+  ...(p.ext === undefined ? {} : { ext: p.ext }),
 });
+// Produtos com a opção "Estendida": 60 dias se estendido, 28 se não
+const DIAS_EXT = 60,
+  DIAS_NORMAL = 28;
+const dur = (p, estendida = p.estendida) =>
+  p.ext ? (estendida ? DIAS_EXT : DIAS_NORMAL) : p.v;
+// Já nascem com a opção, enquanto ninguém mudar pelo "Editar produto"
+const extPadrao = (p) =>
+  p.c === "Palha Tradicional" && /^(Brigadeiro|Dois Amores) \(/.test(p.n);
+const diasEntre = (de, ate) =>
+  Math.round((new Date(ate + "T12:00") - new Date(de + "T12:00")) / 864e5);
 const falha = () => {
   $("#n").textContent =
     "Não foi possível salvar no banco. Confira a internet e o seu acesso.";
@@ -158,9 +174,9 @@ const saveE = () => {
 };
 const todas = () => [...new Set([...P.map((p) => p.c), ...E])];
 function info(p) {
-  if (!p.f || !p.v) return null;
+  if (!p.f || !dur(p)) return null;
   const d = new Date(p.f + "T12:00");
-  d.setDate(d.getDate() + p.v);
+  d.setDate(d.getDate() + dur(p));
   const h = new Date();
   h.setHours(12, 0, 0, 0);
   const r = Math.round((d - h) / 864e5);
@@ -205,13 +221,13 @@ function draw() {
       (!t || p.t === t) &&
       norm(p.n + " " + p.c).includes(q),
   );
-  if (o) L.sort((a, b) => !a.v - !b.v || o * (a.v - b.v));
+  if (o) L.sort((a, b) => !dur(a) - !dur(b) || o * (dur(a) - dur(b)));
   $("#n").textContent = L.length + (L.length === 1 ? " produto" : " produtos");
   const row = (p) => {
-    const i = info(p);
-    return `<div class="i" data-o="${p.id}">${o ? "" : `<button class="grip ad" data-g="${p.id}" aria-label="Mover ${esc(p.n)} (arraste ou use as setas)">⠿</button>`}<div class="d ${p.t}">${p.v || "?"}<small>${p.v ? (p.v === 1 ? "dia" : "dias") : "definir"}</small></div>
+    const v = dur(p);
+    return `<div class="i" data-o="${p.id}">${o ? "" : `<button class="grip ad" data-g="${p.id}" aria-label="Mover ${esc(p.n)} (arraste ou use as setas)">⠿</button>`}<div class="d ${p.t}">${v || "?"}<small>${v ? (v === 1 ? "dia" : "dias") : "definir"}</small></div>
 <button class="f" data-f="${p.id}" aria-label="${p.img ? "Trocar" : "Adicionar"} foto de ${esc(p.n)}">${p.img ? `<img src="${esc(p.img)}" alt="">` : '<span class="ad">+ foto</span>'}</button>
-<div><button class="nm" data-o="${p.id}">${esc(p.n)}</button><div class="t ${p.t}">${T[p.t]}${o ? ", " + esc(p.c) : ""}</div><div class="v ${i ? i.s : ""}">${i ? i.txt + ". " + i.r : p.v ? "Toque para informar a fabricação" : "Validade não informada"}</div></div>
+<div><button class="nm" data-o="${p.id}">${esc(p.n)}</button><div class="t ${p.t}">${T[p.t]}${o ? ", " + esc(p.c) : ""}${p.ext && p.estendida ? " · Estendida" : ""}</div>${v ? "" : '<div class="v">Validade não informada</div>'}</div>
 <div class="x ad"><button data-e="${p.id}">Editar</button><button data-x="${p.id}">Excluir</button></div></div>`;
   };
   $("#list").innerHTML =
@@ -246,11 +262,22 @@ function abrir(p) {
     f.c.value = p.c;
     f.t.value = p.t;
     f.v.value = p.v || "";
+    f.ext.checked = !!p.ext;
   } else f.c.value = cat;
+  travarDuracao();
   $("#dlg").showModal();
 }
-function perguntar(m, fn) {
+// Com "Estendida" disponível, a duração é fixa (28 ou 60 dias)
+function travarDuracao() {
+  const f = $("#f"),
+    ext = f.ext.checked;
+  f.v.disabled = ext;
+  if (ext) f.v.value = DIAS_NORMAL;
+}
+$("#f").ext.onchange = travarDuracao;
+function perguntar(m, fn, botao = "Confirmar") {
   $("#cm").textContent = m;
+  $("#sim").textContent = botao;
   ok = fn;
   $("#cf").showModal();
 }
@@ -262,6 +289,7 @@ $("#f").onsubmit = () => {
       t: f.t.value,
       v: parseInt(f.v.value) || null,
     };
+  if (f.ext.checked || edit?.ext !== undefined) d.ext = f.ext.checked;
   if (edit) Object.assign(edit, d);
   else P.push({ id: Date.now(), ...d });
   save();
@@ -296,7 +324,15 @@ function detalhe() {
     ". " +
     T[p.t] +
     ". " +
-    (p.v ? "Dura " + p.v + " dias." : "Validade não informada.");
+    (p.ext
+      ? (p.estendida ? "Estendida: dura " : "Não estendida: dura ") +
+        dur(p) +
+        " dias."
+      : p.v
+        ? "Dura " + p.v + " dias."
+        : "Validade não informada.");
+  $("#dext").hidden = !p.ext;
+  $("#est-op").checked = !!p.estendida;
   $("#dimg").hidden = !p.img;
   if (p.img) $("#dimg").src = p.img;
   $("#df").textContent = p.img ? "Trocar foto" : "Adicionar foto";
@@ -306,7 +342,7 @@ function detalhe() {
   $("#dv").className = i ? i.s : "";
   $("#dv").textContent = i
     ? i.txt + ". " + i.r + "."
-    : p.v
+    : dur(p)
       ? "Informe a data para ver o vencimento."
       : "Edite o produto e informe a duração em dias.";
 }
@@ -362,6 +398,14 @@ $("#fab").onchange = () => {
   detalhe();
   draw();
 };
+$("#est-op").onchange = () => {
+  sel.estendida = X[sel.id] = $("#est-op").checked;
+  try {
+    localStorage.setItem("validade-estendida", JSON.stringify(X));
+  } catch (e) {}
+  detalhe();
+  draw();
+};
 $("#df").onclick = () => foto(sel);
 $("#dr").onclick = () => {
   delete sel.img;
@@ -375,7 +419,7 @@ $("#de").onclick = () => {
   abrir(sel);
 };
 $("#dd").onclick = () => {
-  const p = { ...sel, id: Date.now(), n: sel.n + " (cópia)", f: "" };
+  const p = { ...sel, id: Date.now(), n: sel.n + " (cópia)", f: "", estendida: false };
   delete p.o;
   P.push(p);
   save();
@@ -447,8 +491,10 @@ if (firebaseConfig.apiKey === "COLE_AQUI") {
       P = s.docs
         .map((d) => {
           const p = { ...d.data(), id: +d.id };
+          if (p.ext === undefined && extPadrao(p)) p.ext = true;
           remoto[d.id] = JSON.stringify(dados(p));
           p.f = F[d.id] || "";
+          p.estendida = !!X[d.id];
           return p;
         })
         .sort((a, b) => (a.o ?? a.id) - (b.o ?? b.id));
@@ -517,17 +563,18 @@ const produto = (id) => P.find((p) => String(p.id) === String(id));
 function vencimento() {
   const p = produto($("#lp").value),
     f = $("#lfab").value;
-  if (!p || !p.v || !f) return "";
+  if (!p || !dur(p) || !f) return "";
   const d = new Date(f + "T12:00");
-  d.setDate(d.getDate() + p.v);
+  d.setDate(d.getDate() + dur(p, $("#lest").checked));
   return d.toISOString().slice(0, 10);
 }
 function previa() {
   const p = produto($("#lp").value),
     v = vencimento();
+  $("#lext").hidden = !p?.ext;
   $("#lv").textContent = v
     ? "Validade: " + data(v)
-    : p && !p.v
+    : p && !dur(p)
       ? "Este produto ainda não tem duração cadastrada."
       : "Escolha o produto e a fabricação.";
 }
@@ -563,7 +610,7 @@ function desenharLotes() {
       return `<div class="lote">
       ${p?.img ? `<img class="foto" src="${esc(p.img)}" alt="">` : '<span class="foto sem">sem foto</span>'}
       <b class="titulo">Lote ${esc(l.lote)} - ${esc(p ? p.n : l.nome)}</b>
-      <span class="categoria v">${esc(p?.c || "")}</span>
+      <span class="categoria v">${esc(p?.c || "")}${p?.ext && diasEntre(l.f, l.venc) === DIAS_EXT ? " · Estendida" : ""}</span>
       <div class="qtd"><span class="v">Quantidade</span> <b>${l.qtd ?? "—"}</b></div>
       <div class="fab"><span class="v">Fabricação</span><br>${data(l.f)}</div>
       <div class="val ${s}"><span class="v">Validade</span><br><b>${data(l.venc)}</b><br>${txt}</div>
@@ -591,6 +638,7 @@ function abrirLote(l) {
     $("#lp").value = l.prod;
     $("#lfab").value = l.f;
     $("#lqtd").value = l.qtd ?? "";
+    $("#lest").checked = diasEntre(l.f, l.venc) === DIAS_EXT;
   }
   previa();
   $("#ld").showModal();
@@ -615,7 +663,11 @@ document
 $("#lnovo").onclick = () => abrirLote();
 $("#lcancel").onclick = () => $("#ld").close();
 $("#lq").oninput = $("#lnum").oninput = $("#lord").onchange = desenharLotes;
-$("#lp").onchange = $("#lfab").onchange = previa;
+$("#lp").onchange = $("#lfab").onchange = $("#lest").onchange = previa;
+// número do lote: só dígitos
+$("#lnome").oninput = (e) => {
+  e.target.value = e.target.value.replace(/\D/g, "");
+};
 
 if (db) {
   const falhaLote = () =>
@@ -752,7 +804,8 @@ $("#list").addEventListener("keydown", (e) => {
 
 // ===== Estoque, alertas e produção (independente dos lotes) =====
 let estoque = {},
-  faltas = [],
+  grupos = [], // todos os produtos da aba Produção
+  marcados = {}, // escolhas feitas na tela; sem escolha, vale "está em falta"
   estId = null;
 const MINIMO = 6; // com 6 ou menos na loja, precisa produzir
 const dias = (iso) =>
@@ -854,31 +907,86 @@ function desenharEstoque() {
       .replace(/[\s\-–]*[([]?\s*e[xs]tendid[oa]\s*[)\]]?/gi, " ")
       .replace(/\s+/g, " ")
       .trim();
-  const grupos = new Map();
-  controlados.forEach((r) => {
+  const mapa = new Map();
+  P.forEach((original) => {
+    const r = resumo(original);
     const p = {
-      ...r.p,
-      n: semExtendido(r.p.n),
-      c: semExtendido(r.p.c) || r.p.c,
+      ...original,
+      n: semExtendido(original.n),
+      c: semExtendido(original.c) || original.c,
     };
-    const normal = p.n === r.p.n;
+    const normal = p.n === original.n;
     const chave = norm(p.c + "|" + p.n).replace(/\s+/g, "");
-    const g = grupos.get(chave) || { p, bons: 0, min: r.min, normal };
+    const g = mapa.get(chave) || {
+      chave,
+      p,
+      bons: 0,
+      min: r.min,
+      normal,
+      controlado: false,
+    };
     g.bons += r.bons;
+    g.controlado ||= !!r.e;
     if (normal) Object.assign(g, { p, min: r.min, normal });
     else if (!g.normal) g.min = Math.max(g.min, r.min);
-    grupos.set(chave, g);
+    mapa.set(chave, g);
   });
-  faltas = [...grupos.values()]
-    .filter((g) => g.bons <= g.min)
-    .sort((x, y) => x.bons - y.bons);
-  $("#plist").innerHTML =
-    faltas
-      .map((g) =>
-        cartao(g.p, `<div class="total">${g.bons}<small>na loja</small></div>`),
-      )
-      .join("") || "<p>Nada para produzir agora.</p>";
+  grupos = [...mapa.values()];
+  grupos.forEach((g) => (g.falta = g.controlado && g.bons <= g.min));
+  desenharProducao();
 }
+
+const marcado = (g) => marcados[g.chave] ?? g.falta;
+const porCategoria = (lista) =>
+  [...new Set([...todas(), ...lista.map((g) => g.p.c)])]
+    .map((c) => ({
+      c,
+      itens: lista
+        .filter((g) => g.p.c === c)
+        .sort((x, y) => y.falta - x.falta || x.bons - y.bons),
+    }))
+    .filter((g) => g.itens.length);
+
+function contar() {
+  const n = grupos.filter(marcado).length;
+  $("#pcont").textContent =
+    n + (n === 1 ? " item selecionado" : " itens selecionados");
+}
+function desenharProducao() {
+  $("#plist").innerHTML =
+    porCategoria(grupos)
+      .map(
+        (c) =>
+          `<h2>${esc(c.c)}</h2>` +
+          c.itens
+            .map(
+              (g) =>
+                `<label class="est sel">${miniatura(g.p)}<div><b>${esc(g.p.n)}</b><div class="v">${g.falta ? '<span class="warn">Em falta</span>' : ""}</div></div><div class="total">${g.bons}<small>na loja</small></div><input type="checkbox" data-sel="${esc(g.chave)}" ${marcado(g) ? "checked" : ""} aria-label="Incluir ${esc(g.p.n)}"></label>`,
+            )
+            .join(""),
+      )
+      .join("") || "<p>Nenhum produto cadastrado.</p>";
+  contar();
+}
+$("#plist").onchange = (e) => {
+  const { sel } = e.target.dataset;
+  if (sel === undefined) return;
+  marcados[sel] = e.target.checked;
+  $("#pmsg").textContent = "";
+  contar();
+};
+const marcarTodos = (valor) => {
+  grupos.forEach((g) => (marcados[g.chave] = valor));
+  $("#pmsg").textContent = "";
+  desenharProducao();
+};
+$("#ptodos").onclick = () => marcarTodos(true);
+$("#pnenhum").onclick = () => marcarTodos(false);
+$("#pfaltas").onclick = () => {
+  marcados = {};
+  $("#pmsg").textContent = "";
+  desenharProducao();
+};
 
 function novaLinha(x = { q: "", val: "" }) {
   const d = document.createElement("div");
@@ -915,6 +1023,23 @@ if (db) {
     falhaEst,
   );
   onSnapshot(collection(db, "produtos"), () => setTimeout(desenharEstoque));
+  $("#ezerar").onclick = () => {
+    if (!adm) return;
+    const ids = Object.keys(estoque).filter((id) => estoque[id].itens?.length);
+    $("#emsg").textContent = ids.length ? "" : "O estoque já está zerado.";
+    if (!ids.length) return;
+    perguntar(
+      "Zerar o estoque de TODOS os produtos? Todas as quantidades e validades serão apagadas e não dá para desfazer.",
+      () => {
+        const b = writeBatch(db);
+        ids.forEach((id) =>
+          b.set(doc(db, "estoque", id), { min: MINIMO, itens: [] }),
+        );
+        b.commit().catch(falhaEst);
+      },
+      "Sim, zerar tudo",
+    );
+  };
   $("#eform").onsubmit = () => {
     const itens = [...document.querySelectorAll("#elinhas .linha")]
       .map((d) => {
@@ -932,23 +1057,25 @@ if (db) {
 // ===== Folha para a fábrica (PDF ou imagem), disponível a qualquer visitante =====
 function relatorio() {
   desenharEstoque(); // recalcula com a data de hoje
-  $("#pmsg").textContent = faltas.length
+  const escolhidos = grupos.filter(marcado);
+  $("#pmsg").textContent = escolhidos.length
     ? ""
-    : "Não há itens em falta para gerar o arquivo.";
-  const cats = [...new Set([...todas(), ...faltas.map((g) => g.p.c)])];
-  return cats
-    .map((c) => ({ c, itens: faltas.filter((g) => g.p.c === c) }))
-    .filter((g) => g.itens.length);
+    : "Selecione pelo menos um item para gerar o arquivo.";
+  return porCategoria(escolhidos);
 }
+const tituloFolha = (lista) =>
+  lista.every((c) => c.itens.every((g) => g.falta))
+    ? "Itens em falta na loja"
+    : "Itens para produzir";
 const agora = () =>
   new Date().toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
 
 $("#ppdf").onclick = async () => {
-  const grupos = relatorio();
-  if (!grupos.length) return;
+  const lista = relatorio();
+  if (!lista.length) return;
   $("#folha").innerHTML =
-    `<h1>Itens em falta na loja</h1><p>Gerado em ${agora()}</p>` +
-    grupos
+    `<h1>${tituloFolha(lista)}</h1><p>Gerado em ${agora()}</p>` +
+    lista
       .map(
         (g) =>
           `<h2>${esc(g.c)}</h2>` +
@@ -988,21 +1115,21 @@ function quebrar(x, texto, largura) {
 }
 
 $("#pimg").onclick = async () => {
-  const grupos = relatorio();
-  if (!grupos.length) return;
+  const lista = relatorio();
+  if (!lista.length) return;
   const fonte = (peso, px) =>
     `${peso} ${px}px "Bricolage Grotesque", system-ui, sans-serif`;
   try {
     await Promise.all(
       [400, 600, 800].map((p) => document.fonts.load(fonte(p, 30))),
     );
-    for (const g of grupos)
+    for (const g of lista)
       for (const i of g.itens) i.foto = await carregar(i.p.img);
     const L = 1080,
       c = document.createElement("canvas");
     c.width = L;
     c.height =
-      190 + grupos.reduce((s, g) => s + 90 + g.itens.length * 132, 0) + 30;
+      190 + lista.reduce((s, g) => s + 90 + g.itens.length * 132, 0) + 30;
     const x = c.getContext("2d");
     const escrever = (t, px, py, peso, tam, cor = "#2e1a14", alinha = "left") => {
       x.font = fonte(peso, tam);
@@ -1016,10 +1143,10 @@ $("#pimg").onclick = async () => {
     };
     caixa("#fffaf6", 0, 0, L, c.height);
     caixa("#3b2018", 0, 0, L, 160);
-    escrever("Itens em falta na loja", 40, 80, 800, 54, "#ffecdc");
+    escrever(tituloFolha(lista), 40, 80, 800, 54, "#ffecdc");
     escrever("Gerado em " + agora(), 40, 125, 400, 28, "#ffecdc");
     let y = 190;
-    for (const g of grupos) {
+    for (const g of lista) {
       escrever(g.c, 40, y + 45, 800, 38);
       caixa("#3b2018", 40, y + 62, L - 80, 3);
       y += 90;
@@ -1050,7 +1177,7 @@ $("#pimg").onclick = async () => {
       }
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = `falta-na-loja-${new Date().toLocaleDateString("pt-BR").replaceAll("/", "-")}.png`;
+      a.download = `producao-${new Date().toLocaleDateString("pt-BR").replaceAll("/", "-")}.png`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 10000);
     });

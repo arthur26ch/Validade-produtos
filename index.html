@@ -123,6 +123,7 @@
           placeholder="Pesquisar no estoque"
           aria-label="Pesquisar no estoque"
         />
+        <button type="button" class="ad perigo" id="ezerar">Zerar estoque</button>
       </div>
       <div id="emsg" class="bad" aria-live="polite"></div>
       <div id="elist"></div>
@@ -139,6 +140,12 @@
         <button type="button" class="p" id="ppdf">Imprimir / salvar PDF</button>
         <button type="button" id="pimg">Baixar imagem</button>
       </div>
+      <div class="bar">
+        <button type="button" id="ptodos">Selecionar tudo</button>
+        <button type="button" id="pnenhum">Desmarcar tudo</button>
+        <button type="button" id="pfaltas">Só os em falta</button>
+      </div>
+      <div class="v" id="pcont" aria-live="polite"></div>
       <div id="pmsg" class="bad" aria-live="polite"></div>
       <div id="plist"></div>
     </main>
@@ -169,7 +176,13 @@
       <form method="dialog" id="lform">
         <h2 id="ltit"></h2>
         <label
-          >Número ou nome do lote<input id="lnome" maxlength="40" required
+          >Número do lote<input
+            id="lnome"
+            maxlength="40"
+            inputmode="numeric"
+            pattern="[0-9]+"
+            title="Use apenas números"
+            required
         /></label>
         <label>Produto<select id="lp" required></select></label>
         <label
@@ -185,6 +198,9 @@
         <label
           >Data de fabricação<input id="lfab" type="date" required
         /></label>
+        <label class="marcar" id="lext" hidden
+          ><input type="checkbox" id="lest" />Estendida</label
+        >
         <p id="lv" aria-live="polite"></p>
         <div class="bar">
           <button class="p">Salvar lote</button
@@ -199,6 +215,10 @@
         <label>Categoria<input name="c" list="cats" required /></label
         ><datalist id="cats"></datalist>
         <label>Conservação<select name="t"></select></label>
+        <label class="marcar"
+          ><input name="ext" type="checkbox" />Disponibilizar opção
+          “Estendida” (60 dias estendido, 28 dias normal)</label
+        >
         <label
           >Duração em dias (vazio se ainda não definida)<input
             name="v"
@@ -220,6 +240,9 @@
         <button class="ad" id="df">Adicionar foto</button
         ><button class="ad" id="dr">Remover foto</button>
       </div>
+      <label class="marcar" id="dext" hidden
+        ><input type="checkbox" id="est-op" />Estendida</label
+      >
       <label>Data de fabricação<input type="date" id="fab" /></label>
       <div id="dv" aria-live="polite"></div>
       <div class="bar">
@@ -255,7 +278,7 @@
       <p id="cm"></p>
       <div class="bar">
         <button class="p" id="sim">Confirmar</button
-        ><button id="nao">Cancelar</button>
+        ><button id="nao" autofocus>Cancelar</button>
       </div>
     </dialog>
     <script type="module" src="app.js"></script>
