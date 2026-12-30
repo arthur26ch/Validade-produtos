@@ -563,3 +563,93 @@ body.adm .i:has(.grip) {
   background: #ffecdc;
   color: #3b2018;
 }
+
+/* Fundo em degradê */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(circle at 85% 30%, #ffdcc0 0, transparent 45%),
+    radial-gradient(circle at 10% 80%, #f5d3b8 0, transparent 40%),
+    linear-gradient(165deg, #fffaf6, #ffecdc 55%, #efd8c5);
+}
+:root[data-theme="dark"] body::after {
+  background: radial-gradient(circle at 85% 30%, #4a2c1f 0, transparent 45%),
+    radial-gradient(circle at 10% 80%, #3d251b 0, transparent 40%),
+    linear-gradient(165deg, #1b1412, #251814 55%, #120c0a);
+}
+
+/* Vidro nos cartões */
+.i,
+.lote,
+.est {
+  background: color-mix(in srgb, var(--card) 55%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
+  backdrop-filter: blur(14px) saturate(150%);
+  border: 1px solid #ffffffb0;
+  border-radius: 18px;
+  margin-bottom: 10px;
+  box-shadow:
+    0 8px 24px #7a4a2a24,
+    0 0 18px #ffecdc,
+    inset 0 1px 0 #ffffffcc;
+}
+:root[data-theme="dark"] :is(.i, .lote, .est) {
+  border-color: #ffecdc26;
+  box-shadow:
+    0 8px 24px #0006,
+    0 0 18px #ffecdc14,
+    inset 0 1px 0 #ffecdc26;
+}
+
+/* Estoque */
+#eq {
+  flex: 1 1 220px;
+}
+.est {
+  display: grid;
+  grid-template-columns: 64px 1fr auto;
+  gap: 8px 12px;
+  align-items: center;
+  padding: 12px;
+}
+.est .mini {
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: 12px;
+}
+.est .sem {
+  display: grid;
+  place-items: center;
+  font-size: 0.7rem;
+  border: 1px dashed var(--line);
+  color: var(--mute);
+}
+.est details,
+.est > button,
+.est .cheia {
+  grid-column: 1 / -1;
+}
+.total {
+  font-size: 2rem;
+  font-weight: 800;
+  text-align: center;
+  line-height: 1;
+}
+.total small {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--mute);
+}
+.linha {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr auto;
+  gap: 8px;
+  align-items: end;
+}
+.linha button {
+  margin-bottom: 10px;
+}

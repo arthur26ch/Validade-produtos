@@ -51,7 +51,10 @@
         </div>
         <nav class="bar">
           <button data-aba="produtos" class="on">Produtos</button
-          ><button data-aba="lotes">Lotes</button>
+          ><button data-aba="lotes">Lotes</button
+          ><button data-aba="estoque">Estoque</button
+          ><button data-aba="alertas">Alertas</button
+          ><button data-aba="producao">Produção</button>
         </nav>
       </div>
     </header>
@@ -109,6 +112,49 @@
       <div id="lmsg" class="bad" aria-live="polite"></div>
       <div id="llist"></div>
     </main>
+    <main class="w" id="aba-estoque" hidden>
+      <div class="bar">
+        <input
+          id="eq"
+          type="search"
+          placeholder="Pesquisar no estoque"
+          aria-label="Pesquisar no estoque"
+        />
+      </div>
+      <div id="emsg" class="bad" aria-live="polite"></div>
+      <div id="elist"></div>
+    </main>
+    <main class="w" id="aba-alertas" hidden>
+      <h2>Perto de vencer ou vencidos</h2>
+      <div id="aperto"></div>
+      <h2>Pouca quantidade</h2>
+      <div id="apouco"></div>
+    </main>
+    <main class="w" id="aba-producao" hidden>
+      <h2>Produzir para a loja</h2>
+      <div id="plist"></div>
+    </main>
+    <dialog id="ed">
+      <form method="dialog" id="eform">
+        <h2 id="etit"></h2>
+        <label
+          >Quantidade mínima na loja<input
+            id="emin"
+            type="number"
+            min="0"
+            step="1"
+            required
+        /></label>
+        <div id="elinhas"></div>
+        <div class="bar">
+          <button type="button" id="emais">Adicionar validade</button>
+        </div>
+        <div class="bar">
+          <button class="p">Salvar estoque</button
+          ><button type="button" id="ecancel">Cancelar</button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="ld">
       <form method="dialog" id="lform">
         <h2 id="ltit"></h2>

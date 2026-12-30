@@ -597,12 +597,14 @@ function abrirLote(l) {
   $("#ld").showModal();
 }
 function aba(nome) {
-  $("#aba-produtos").hidden = nome !== "produtos";
-  $("#aba-lotes").hidden = nome !== "lotes";
+  document
+    .querySelectorAll("main")
+    .forEach((m) => (m.hidden = m.id !== "aba-" + nome));
   document
     .querySelectorAll("[data-aba]")
     .forEach((b) => b.classList.toggle("on", b.dataset.aba === nome));
   if (nome === "lotes") desenharLotes();
+  else desenharEstoque();
 }
 document
   .querySelectorAll("[data-aba]")
@@ -744,3 +746,161 @@ $("#list").addEventListener("keydown", (e) => {
   gravarOrdem(cat);
   document.querySelector(`.grip[data-g="${id}"]`)?.focus();
 });
+
+// ===== Estoque, alertas e produção (independente dos lotes) =====
+let estoque = {},
+  estId = null;
+const MINIMO = 5;
+const dias = (iso) =>
+  Math.round(
+    (new Date(iso + "T12:00") - new Date().setHours(12, 0, 0, 0)) / 864e5,
+  );
+const situacao = (d) =>
+  d < 0
+    ? ["bad", "vencido"]
+    : d === 0
+      ? ["warn", "vence hoje"]
+      : [
+          d <= 5 ? "warn" : "good",
+          d === 1 ? "falta 1 dia" : `faltam ${d} dias`,
+        ];
+const miniatura = (p) =>
+  p.img
+    ? `<img class="mini" src="${esc(p.img)}" alt="">`
+    : '<span class="mini sem">sem foto</span>';
+
+function resumo(p) {
+  const e = estoque[p.id];
+  const itens = [...(e?.itens || [])].sort((x, y) =>
+    x.val.localeCompare(y.val),
+  );
+  const soma = (l) => l.reduce((s, x) => s + x.q, 0);
+  return {
+    e,
+    itens,
+    total: soma(itens),
+    bons: soma(itens.filter((x) => dias(x.val) >= 0)),
+    min: e?.min ?? MINIMO,
+  };
+}
+const cartao = (p, texto) =>
+  `<div class="est">${miniatura(p)}<div><b>${esc(p.n)}</b><div class="v">${esc(p.c)}</div></div>${texto}</div>`;
+const linhaVal = (x) => {
+  const [s, t] = situacao(dias(x.val));
+  return `<div class="${s}">${x.q} un. até ${data(x.val)} (${t})</div>`;
+};
+
+function desenharEstoque() {
+  const q = norm($("#eq").value);
+  const abertos = [...document.querySelectorAll("#elist details[open]")].map(
+    (d) => d.dataset.id,
+  );
+  $("#elist").innerHTML =
+    P.filter((p) => norm(p.n + " " + p.c).includes(q))
+      .map((p) => {
+        const r = resumo(p);
+        return cartao(
+          p,
+          `<div class="total">${r.total}<small>no total</small></div>
+      <details data-id="${p.id}"><summary>Validades (${r.itens.length})</summary>${r.itens.map(linhaVal).join("") || "<div>Sem estoque.</div>"}</details>
+      <button class="ad" data-est="${p.id}">Editar estoque</button>`,
+        );
+      })
+      .join("") || "<p>Nenhum produto encontrado.</p>";
+  abertos.forEach((id) => {
+    const d = document.querySelector(`#elist details[data-id="${id}"]`);
+    if (d) d.open = true;
+  });
+
+  const controlados = P.filter((p) => estoque[p.id]).map((p) => ({
+    p,
+    ...resumo(p),
+  }));
+  const perto = controlados.filter((r) =>
+    r.itens.some((x) => dias(x.val) <= 5),
+  );
+  const pouco = controlados
+    .filter((r) => r.bons < r.min)
+    .sort((x, y) => x.bons - y.bons);
+  const nada = "<p>Nada por aqui.</p>";
+  $("#aperto").innerHTML =
+    perto
+      .map((r) =>
+        cartao(
+          r.p,
+          `<div class="cheia">${r.itens
+            .filter((x) => dias(x.val) <= 5)
+            .map(linhaVal)
+            .join("")}</div>`,
+        ),
+      )
+      .join("") || nada;
+  $("#apouco").innerHTML =
+    pouco
+      .map((r) =>
+        cartao(
+          r.p,
+          `<div class="total warn">${r.bons}<small>mínimo ${r.min}</small></div>`,
+        ),
+      )
+      .join("") || nada;
+  $("#plist").innerHTML =
+    pouco
+      .map((r) =>
+        cartao(
+          r.p,
+          `<div class="total">${r.min - r.bons}<small>produzir</small></div>`,
+        ),
+      )
+      .join("") || "<p>Nada para produzir agora.</p>";
+}
+
+function novaLinha(x = { q: "", val: "" }) {
+  const d = document.createElement("div");
+  d.className = "linha";
+  d.innerHTML = `<label>Quantidade<input type="number" min="0" step="1" required value="${x.q}"></label><label>Validade<input type="date" required value="${esc(x.val)}"></label><button type="button" aria-label="Remover validade">✕</button>`;
+  d.querySelector("button").onclick = () => d.remove();
+  $("#elinhas").append(d);
+}
+$("#elist").onclick = (ev) => {
+  const id = ev.target.dataset.est;
+  if (!id || !adm) return;
+  estId = id;
+  const r = resumo(achar(id));
+  $("#etit").textContent = achar(id).n;
+  $("#emin").value = r.min;
+  $("#elinhas").innerHTML = "";
+  r.itens.forEach(novaLinha);
+  if (!r.itens.length) novaLinha();
+  $("#ed").showModal();
+};
+$("#emais").onclick = () => novaLinha();
+$("#ecancel").onclick = () => $("#ed").close();
+$("#eq").oninput = desenharEstoque;
+
+if (db) {
+  const falhaEst = () =>
+    ($("#emsg").textContent =
+      "Não foi possível acessar o estoque. Confira as regras do Firestore.");
+  onSnapshot(
+    collection(db, "estoque"),
+    (s) => {
+      estoque = Object.fromEntries(s.docs.map((d) => [d.id, d.data()]));
+      desenharEstoque();
+    },
+    falhaEst,
+  );
+  onSnapshot(collection(db, "produtos"), () => setTimeout(desenharEstoque));
+  $("#eform").onsubmit = () => {
+    const itens = [...document.querySelectorAll("#elinhas .linha")]
+      .map((d) => {
+        const [n, v] = d.querySelectorAll("input");
+        return { q: Number(n.value), val: v.value };
+      })
+      .filter((x) => x.q > 0 && x.val);
+    setDoc(doc(db, "estoque", estId), {
+      min: Number($("#emin").value),
+      itens,
+    }).catch(falhaEst);
+  };
+}
