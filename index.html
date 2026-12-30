@@ -43,20 +43,22 @@
   </head>
   <body>
     <header>
-      <div class="w">
-        <h1>Validade dos produtos</h1>
-        <div class="bar">
-          <button id="tema" type="button">Modo noturno</button>
-          <button id="login">Entrar (equipe)</button>
-        </div>
-        <nav class="bar">
-          <button data-aba="produtos" class="on">Produtos</button
-          ><button data-aba="lotes">Lotes</button
-          ><button data-aba="estoque">Estoque</button
-          ><button data-aba="alertas">Alertas</button
-          ><button data-aba="producao">Produção</button>
-        </nav>
+      <div class="w topo">
+        <button id="abrir" type="button" aria-label="Abrir menu">☰</button>
+        <h1 id="titulo">Calculadora de validade</h1>
+        <button id="login" type="button">Entrar (equipe)</button>
       </div>
+      <dialog id="menu" aria-label="Menu">
+        <button id="fechar" type="button" aria-label="Fechar menu">✕</button>
+        <nav>
+          <button type="button" data-aba="produtos" class="on">Calculadora de validade</button>
+          <button type="button" data-aba="lotes">Lotes</button>
+          <button type="button" data-aba="estoque">Estoque</button>
+          <button type="button" data-aba="alertas">Alertas</button>
+          <button type="button" data-aba="producao">Produção</button>
+        </nav>
+        <button id="tema" type="button">Modo noturno</button>
+      </dialog>
     </header>
     <main class="w" id="aba-produtos">
       <div class="bar">
@@ -143,14 +145,6 @@
     <dialog id="ed">
       <form method="dialog" id="eform">
         <h2 id="etit"></h2>
-        <label
-          >Quantidade mínima na loja<input
-            id="emin"
-            type="number"
-            min="0"
-            step="1"
-            required
-        /></label>
         <div id="elinhas"></div>
         <div class="bar">
           <button type="button" id="emais">Adicionar validade</button>

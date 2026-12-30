@@ -716,3 +716,82 @@ body::after {
     border: 1px dashed #999;
   }
 }
+
+/* Topo e menu lateral */
+header {
+  padding: 16px;
+}
+.topo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.topo h1 {
+  flex: 1;
+  margin: 0;
+  font-size: clamp(1.25rem, 5vw, 2.2rem);
+}
+#abrir {
+  font-size: 1.3rem;
+  padding: 4px 12px;
+}
+#menu {
+  position: fixed;
+  inset: 0 auto 0 0;
+  margin: 0;
+  width: min(280px, 82vw);
+  height: 100%;
+  max-height: 100%;
+  border: 0;
+  border-radius: 0 18px 18px 0;
+  padding: calc(16px + env(safe-area-inset-top, 0px)) 16px 16px;
+  background: var(--top);
+  color: #ffecdc;
+}
+#menu[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  animation: entra 0.22s ease;
+}
+#menu nav {
+  display: grid;
+  gap: 8px;
+}
+#menu nav button {
+  text-align: left;
+}
+#fechar {
+  align-self: flex-end;
+}
+@keyframes entra {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+/* Fotos sempre 1:1 */
+.f img,
+.est .mini,
+.lote .foto,
+#dimg {
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+#dimg {
+  display: block;
+  width: min(100%, 240px);
+  max-height: none;
+  margin: 0 auto 8px;
+}
+#dimg[hidden] {
+  display: none;
+}
+@media (max-width: 700px) {
+  .lote .foto {
+    width: min(100%, 260px);
+    height: auto;
+    object-fit: cover;
+    justify-self: center;
+  }
+}

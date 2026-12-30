@@ -325,14 +325,13 @@ $("#file").onchange = async (e) => {
   if (!a) return;
   try {
     const b = await createImageBitmap(a),
-      k = Math.min(1, 360 / Math.max(b.width, b.height)),
+      m = Math.min(b.width, b.height),
       c = document.createElement("canvas");
-    c.width = b.width * k;
-    c.height = b.height * k;
+    c.width = c.height = Math.min(360, m); // sempre quadrada (1:1)
     const x = c.getContext("2d");
     x.fillStyle = "#fff";
     x.fillRect(0, 0, c.width, c.height);
-    x.drawImage(b, 0, 0, c.width, c.height);
+    x.drawImage(b, (b.width - m) / 2, (b.height - m) / 2, m, m, 0, 0, c.width, c.height);
     sel.img = c.toDataURL("image/jpeg", 0.75);
     draw();
     if ($("#det").open) detalhe();
@@ -603,6 +602,10 @@ function aba(nome) {
   document
     .querySelectorAll("[data-aba]")
     .forEach((b) => b.classList.toggle("on", b.dataset.aba === nome));
+  $("#titulo").textContent = document.querySelector(
+    `[data-aba="${nome}"]`,
+  ).textContent;
+  $("#menu").close();
   if (nome === "lotes") desenharLotes();
   else desenharEstoque();
 }
@@ -751,7 +754,7 @@ $("#list").addEventListener("keydown", (e) => {
 let estoque = {},
   faltas = [],
   estId = null;
-const MINIMO = 5;
+const MINIMO = 6; // com 6 ou menos na loja, precisa produzir
 const dias = (iso) =>
   Math.round(
     (new Date(iso + "T12:00") - new Date().setHours(12, 0, 0, 0)) / 864e5,
@@ -781,7 +784,7 @@ function resumo(p) {
     itens,
     total: soma(itens),
     bons: soma(itens.filter((x) => dias(x.val) >= 0)),
-    min: e?.min ?? MINIMO,
+    min: MINIMO,
   };
 }
 const cartao = (p, texto) =>
@@ -821,7 +824,7 @@ function desenharEstoque() {
     r.itens.some((x) => dias(x.val) <= 5),
   );
   const pouco = controlados
-    .filter((r) => r.bons < r.min)
+    .filter((r) => r.bons <= r.min)
     .sort((x, y) => x.bons - y.bons);
   const nada = "<p>Nada por aqui.</p>";
   $("#aperto").innerHTML =
@@ -867,7 +870,7 @@ function desenharEstoque() {
     grupos.set(chave, g);
   });
   faltas = [...grupos.values()]
-    .filter((g) => g.bons < g.min)
+    .filter((g) => g.bons <= g.min)
     .sort((x, y) => x.bons - y.bons);
   $("#plist").innerHTML =
     faltas
@@ -890,7 +893,6 @@ $("#elist").onclick = (ev) => {
   estId = id;
   const r = resumo(achar(id));
   $("#etit").textContent = achar(id).n;
-  $("#emin").value = r.min;
   $("#elinhas").innerHTML = "";
   r.itens.forEach(novaLinha);
   if (!r.itens.length) novaLinha();
@@ -921,7 +923,7 @@ if (db) {
       })
       .filter((x) => x.q > 0 && x.val);
     setDoc(doc(db, "estoque", estId), {
-      min: Number($("#emin").value),
+      min: MINIMO,
       itens,
     }).catch(falhaEst);
   };
@@ -1055,4 +1057,11 @@ $("#pimg").onclick = async () => {
   } catch (e) {
     $("#pmsg").textContent = "Não foi possível gerar a imagem. Use o PDF.";
   }
+};
+
+// ===== Menu lateral =====
+$("#abrir").onclick = () => $("#menu").showModal();
+$("#fechar").onclick = () => $("#menu").close();
+$("#menu").onclick = (e) => {
+  if (e.target === $("#menu")) $("#menu").close(); // toque fora fecha
 };
