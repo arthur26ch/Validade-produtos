@@ -1065,3 +1065,78 @@ $("#fechar").onclick = () => $("#menu").close();
 $("#menu").onclick = (e) => {
   if (e.target === $("#menu")) $("#menu").close(); // toque fora fecha
 };
+
+// ===== Calendário de vencimentos (lotes + validades do estoque) =====
+let mes = new Date(new Date().getFullYear(), new Date().getMonth(), 1),
+  diaSel = null;
+const dois = (n) => String(n).padStart(2, "0");
+const chaveDia = (d) =>
+  `${d.getFullYear()}-${dois(d.getMonth() + 1)}-${dois(d.getDate())}`;
+
+function vencimentos() {
+  const mapa = {};
+  const juntar = (dia, item) => (mapa[dia] ||= []).push(item);
+  for (const l of lotes)
+    if (l.qtd !== 0)
+      juntar(l.venc, {
+        p: produto(l.prod) || { n: l.nome, c: "" },
+        txt: `Lote ${l.lote}: ${l.qtd ?? "?"} un.`,
+      });
+  for (const p of P)
+    for (const x of estoque[p.id]?.itens || [])
+      juntar(x.val, { p, txt: `Estoque da loja: ${x.q} un.` });
+  return mapa;
+}
+
+function desenharCalendario() {
+  const mapa = vencimentos(),
+    ano = mes.getFullYear(),
+    m = mes.getMonth(),
+    hoje = chaveDia(new Date());
+  const nome = mes.toLocaleDateString("pt-BR", {
+    month: "long",
+    year: "numeric",
+  });
+  $("#cmes").textContent = nome[0].toUpperCase() + nome.slice(1);
+  let html = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"]
+    .map((d) => `<span class="v">${d}</span>`)
+    .join("");
+  html += "<span></span>".repeat(mes.getDay());
+  const ultimo = new Date(ano, m + 1, 0).getDate();
+  for (let d = 1; d <= ultimo; d++) {
+    const k = chaveDia(new Date(ano, m, d));
+    const n = mapa[k]?.length;
+    html += `<button type="button" data-dia="${k}" class="${n ? "vence" : ""} ${k === hoje ? "hoje" : ""} ${k === diaSel ? "sel" : ""}" aria-label="${data(k)}${n ? ", tem produtos vencendo" : ""}"><span>${d}</span></button>`;
+  }
+  $("#cgrade").innerHTML = html;
+  $("#cdia").innerHTML = !diaSel
+    ? '<p class="v">Toque em um dia para ver o que vence nele.</p>'
+    : `<h2>Vence em ${data(diaSel)}</h2>` +
+      ((mapa[diaSel] || [])
+        .map((i) =>
+          cartao(i.p, `<div class="cheia">${esc(i.txt)}</div>`),
+        )
+        .join("") || "<p>Nenhum produto vence nesse dia.</p>");
+}
+
+const mudarMes = (passo) => {
+  mes = new Date(mes.getFullYear(), mes.getMonth() + passo, 1);
+  diaSel = null;
+  desenharCalendario();
+};
+$("#cant").onclick = () => mudarMes(-1);
+$("#cprox").onclick = () => mudarMes(1);
+$("#cgrade").onclick = (e) => {
+  const b = e.target.closest("[data-dia]");
+  if (!b) return;
+  diaSel = b.dataset.dia;
+  desenharCalendario();
+};
+$('[data-aba="calendario"]').addEventListener("click", desenharCalendario);
+if (db)
+  for (const nome of ["lotes", "estoque", "produtos"])
+    onSnapshot(
+      collection(db, nome),
+      () => setTimeout(desenharCalendario),
+      () => {},
+    );

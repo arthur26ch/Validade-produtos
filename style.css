@@ -795,3 +795,67 @@ header {
     justify-self: center;
   }
 }
+
+/* Foto dos lotes no mesmo tamanho do estoque e da produção */
+.lote {
+  grid-template-columns: 64px 1.6fr 0.7fr 1fr 1fr auto;
+}
+.lote .foto {
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: 12px;
+}
+@media (max-width: 700px) {
+  .lote {
+    grid-template-columns: 64px 1fr auto;
+    grid-template-areas: "foto titulo titulo" "categoria categoria qtd" "fab fab val" "acoes acoes acoes";
+  }
+  .lote .foto {
+    width: 64px;
+    height: 64px;
+  }
+  .lote .titulo {
+    align-self: center;
+  }
+}
+
+/* Calendário */
+.cal-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.cal-topo h2 {
+  margin: 0;
+}
+#cgrade {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  margin-top: 12px;
+  text-align: center;
+}
+#cgrade button {
+  padding: 4px 0;
+  border-color: transparent;
+  background: transparent;
+}
+#cgrade button span {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+}
+#cgrade .hoje span {
+  box-shadow: 0 0 0 2px var(--ink);
+}
+#cgrade .vence span {
+  background: #c0362c;
+  color: #fff;
+  font-weight: 600;
+}
+#cgrade .sel {
+  border-color: var(--ink);
+}
