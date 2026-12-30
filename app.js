@@ -749,6 +749,7 @@ $("#list").addEventListener("keydown", (e) => {
 
 // ===== Estoque, alertas e produção (independente dos lotes) =====
 let estoque = {},
+  faltas = [],
   estId = null;
 const MINIMO = 5;
 const dias = (iso) =>
@@ -865,10 +866,11 @@ function desenharEstoque() {
     else if (!g.normal) g.min = Math.max(g.min, r.min);
     grupos.set(chave, g);
   });
+  faltas = [...grupos.values()]
+    .filter((g) => g.bons < g.min)
+    .sort((x, y) => x.bons - y.bons);
   $("#plist").innerHTML =
-    [...grupos.values()]
-      .filter((g) => g.bons < g.min)
-      .sort((x, y) => x.bons - y.bons)
+    faltas
       .map((g) =>
         cartao(g.p, `<div class="total">${g.bons}<small>na loja</small></div>`),
       )
@@ -924,3 +926,133 @@ if (db) {
     }).catch(falhaEst);
   };
 }
+
+// ===== Folha para a fábrica (PDF ou imagem), disponível a qualquer visitante =====
+function relatorio() {
+  desenharEstoque(); // recalcula com a data de hoje
+  $("#pmsg").textContent = faltas.length
+    ? ""
+    : "Não há itens em falta para gerar o arquivo.";
+  const cats = [...new Set([...todas(), ...faltas.map((g) => g.p.c)])];
+  return cats
+    .map((c) => ({ c, itens: faltas.filter((g) => g.p.c === c) }))
+    .filter((g) => g.itens.length);
+}
+const agora = () =>
+  new Date().toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+
+$("#ppdf").onclick = async () => {
+  const grupos = relatorio();
+  if (!grupos.length) return;
+  $("#folha").innerHTML =
+    `<h1>Itens em falta na loja</h1><p>Gerado em ${agora()}</p>` +
+    grupos
+      .map(
+        (g) =>
+          `<h2>${esc(g.c)}</h2>` +
+          g.itens
+            .map(
+              (i) =>
+                `<div class="fl">${miniatura(i.p)}<b>${esc(i.p.n)}</b><div><strong>${i.bons}</strong> na loja<br><small>mínimo ${i.min}</small></div></div>`,
+            )
+            .join(""),
+      )
+      .join("");
+  await Promise.all(
+    [...document.querySelectorAll("#folha img")].map((i) =>
+      i.decode().catch(() => {}),
+    ),
+  );
+  window.print();
+};
+
+const carregar = (src) =>
+  new Promise((ok) => {
+    if (!src) return ok(null);
+    const i = new Image();
+    i.onload = () => ok(i);
+    i.onerror = () => ok(null);
+    i.src = src;
+  });
+
+function quebrar(x, texto, largura) {
+  const linhas = [""];
+  for (const p of texto.split(" ")) {
+    const tenta = (linhas.at(-1) + " " + p).trim();
+    if (x.measureText(tenta).width > largura && linhas.at(-1)) linhas.push(p);
+    else linhas[linhas.length - 1] = tenta;
+  }
+  return linhas;
+}
+
+$("#pimg").onclick = async () => {
+  const grupos = relatorio();
+  if (!grupos.length) return;
+  const fonte = (peso, px) =>
+    `${peso} ${px}px "Bricolage Grotesque", system-ui, sans-serif`;
+  try {
+    await Promise.all(
+      [400, 600, 800].map((p) => document.fonts.load(fonte(p, 30))),
+    );
+    for (const g of grupos)
+      for (const i of g.itens) i.foto = await carregar(i.p.img);
+    const L = 1080,
+      c = document.createElement("canvas");
+    c.width = L;
+    c.height =
+      190 + grupos.reduce((s, g) => s + 90 + g.itens.length * 132, 0) + 30;
+    const x = c.getContext("2d");
+    const escrever = (t, px, py, peso, tam, cor = "#2e1a14", alinha = "left") => {
+      x.font = fonte(peso, tam);
+      x.fillStyle = cor;
+      x.textAlign = alinha;
+      x.fillText(t, px, py);
+    };
+    const caixa = (cor, px, py, w, h) => {
+      x.fillStyle = cor;
+      x.fillRect(px, py, w, h);
+    };
+    caixa("#fffaf6", 0, 0, L, c.height);
+    caixa("#3b2018", 0, 0, L, 160);
+    escrever("Itens em falta na loja", 40, 80, 800, 54, "#ffecdc");
+    escrever("Gerado em " + agora(), 40, 125, 400, 28, "#ffecdc");
+    let y = 190;
+    for (const g of grupos) {
+      escrever(g.c, 40, y + 45, 800, 38);
+      caixa("#3b2018", 40, y + 62, L - 80, 3);
+      y += 90;
+      for (const i of g.itens) {
+        if (i.foto) {
+          // recorte quadrado central, sem distorcer
+          const m = Math.min(i.foto.width, i.foto.height);
+          x.drawImage(i.foto, (i.foto.width - m) / 2, (i.foto.height - m) / 2, m, m, 40, y + 10, 110, 110);
+        } else {
+          caixa("#eeded1", 40, y + 10, 110, 110);
+          escrever("sem foto", 95, y + 72, 400, 22, "#76635e", "center");
+        }
+        x.font = fonte(600, 32);
+        const nome = quebrar(x, i.p.n, 640).slice(0, 3);
+        nome.forEach((t, k) =>
+          escrever(t, 175, y + 76 - (nome.length - 1) * 19 + k * 38, 600, 32),
+        );
+        escrever(String(i.bons), L - 40, y + 62, 800, 52, "#2e1a14", "right");
+        escrever("na loja (mín. " + i.min + ")", L - 40, y + 100, 400, 24, "#76635e", "right");
+        caixa("#eeded1", 40, y + 130, L - 80, 2);
+        y += 132;
+      }
+    }
+    c.toBlob((blob) => {
+      if (!blob) {
+        $("#pmsg").textContent = "Não foi possível gerar a imagem. Use o PDF.";
+        return;
+      }
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `falta-na-loja-${new Date().toLocaleDateString("pt-BR").replaceAll("/", "-")}.png`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    });
+  } catch (e) {
+    $("#pmsg").textContent = "Não foi possível gerar a imagem. Use o PDF.";
+  }
+};

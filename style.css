@@ -653,3 +653,66 @@ body::after {
 .linha button {
   margin-bottom: 10px;
 }
+
+/* Folha para a fábrica: só aparece na impressão / PDF */
+#folha {
+  display: none;
+}
+@media print {
+  @page {
+    margin: 12mm;
+  }
+  :root,
+  :root[data-theme="dark"] {
+    color-scheme: light;
+  }
+  body {
+    background: #fff;
+    color: #000;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  body::after,
+  body > *:not(#folha) {
+    display: none !important;
+  }
+  #folha {
+    display: block;
+  }
+  #folha h1 {
+    font-size: 22pt;
+    margin: 0;
+  }
+  #folha h2 {
+    border-bottom: 2px solid #3b2018;
+    break-after: avoid;
+  }
+  .fl {
+    display: grid;
+    grid-template-columns: 56px 1fr auto;
+    gap: 12px;
+    align-items: center;
+    padding: 6px 0;
+    border-bottom: 1px solid #ddd;
+    break-inside: avoid;
+    text-align: left;
+  }
+  .fl > div {
+    text-align: right;
+  }
+  .fl strong {
+    font-size: 18pt;
+  }
+  .fl .mini {
+    width: 56px;
+    height: 56px;
+    object-fit: cover;
+    border-radius: 6px;
+  }
+  .fl .sem {
+    display: grid;
+    place-items: center;
+    font-size: 7pt;
+    border: 1px dashed #999;
+  }
+}
