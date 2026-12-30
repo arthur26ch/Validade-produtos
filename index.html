@@ -63,9 +63,20 @@
         <input
           id="lq"
           type="search"
-          placeholder="Pesquisar lote ou produto"
-          aria-label="Pesquisar lote"
+          placeholder="Pesquisar produto"
+          aria-label="Pesquisar produto"
         />
+        <input
+          id="lnum"
+          type="search"
+          placeholder="Nº do lote"
+          aria-label="Filtrar pelo número do lote"
+        />
+        <select id="lord" aria-label="Ordenar lotes">
+          <option value="perto">Vence primeiro</option>
+          <option value="longe">Vence por último</option>
+          <option value="num">Número do lote</option>
+        </select>
         <button class="p" id="lnovo">Novo lote</button>
       </div>
       <div id="lmsg" class="bad" aria-live="polite"></div>
@@ -78,6 +89,16 @@
           >Número ou nome do lote<input id="lnome" maxlength="40" required
         /></label>
         <label>Produto<select id="lp" required></select></label>
+        <label
+          >Quantidade de itens<input
+            id="lqtd"
+            type="number"
+            min="0"
+            max="100000"
+            step="1"
+            inputmode="numeric"
+            required
+        /></label>
         <label
           >Data de fabricação<input id="lfab" type="date" required
         /></label>

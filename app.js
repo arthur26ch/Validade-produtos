@@ -112,6 +112,7 @@ const dados = (p) => ({
   t: p.t,
   v: p.v || null,
   img: p.img || "",
+  o: p.o ?? p.id,
 });
 const falha = () => {
   $("#n").textContent =
@@ -208,7 +209,7 @@ function draw() {
   $("#n").textContent = L.length + (L.length === 1 ? " produto" : " produtos");
   const row = (p) => {
     const i = info(p);
-    return `<div class="i" data-o="${p.id}"><div class="d ${p.t}">${p.v || "?"}<small>${p.v ? (p.v === 1 ? "dia" : "dias") : "definir"}</small></div>
+    return `<div class="i" data-o="${p.id}">${o ? "" : `<button class="grip ad" data-g="${p.id}" aria-label="Mover ${esc(p.n)} (arraste ou use as setas)">⠿</button>`}<div class="d ${p.t}">${p.v || "?"}<small>${p.v ? (p.v === 1 ? "dia" : "dias") : "definir"}</small></div>
 <button class="f" data-f="${p.id}" aria-label="${p.img ? "Trocar" : "Adicionar"} foto de ${esc(p.n)}">${p.img ? `<img src="${esc(p.img)}" alt="">` : '<span class="ad">+ foto</span>'}</button>
 <div><button class="nm" data-o="${p.id}">${esc(p.n)}</button><div class="t ${p.t}">${T[p.t]}${o ? ", " + esc(p.c) : ""}</div><div class="v ${i ? i.s : ""}">${i ? i.txt + ". " + i.r : p.v ? "Toque para informar a fabricação" : "Validade não informada"}</div></div>
 <div class="x ad"><button data-e="${p.id}">Editar</button><button data-x="${p.id}">Excluir</button></div></div>`;
@@ -376,6 +377,7 @@ $("#de").onclick = () => {
 };
 $("#dd").onclick = () => {
   const p = { ...sel, id: Date.now(), n: sel.n + " (cópia)", f: "" };
+  delete p.o;
   P.push(p);
   save();
   draw();
@@ -450,7 +452,7 @@ if (firebaseConfig.apiKey === "COLE_AQUI") {
           p.f = F[d.id] || "";
           return p;
         })
-        .sort((a, b) => a.id - b.id);
+        .sort((a, b) => (a.o ?? a.id) - (b.o ?? b.id));
       $("#reset").hidden = P.length > 0;
       if (edit) edit = achar(edit.id) || null;
       draw();
@@ -531,14 +533,21 @@ function previa() {
       : "Escolha o produto e a fabricação.";
 }
 function desenharLotes() {
-  const q = norm($("#lq").value);
+  const q = norm($("#lq").value),
+    num = norm($("#lnum").value.trim()),
+    ordem = $("#lord").value;
   const hoje = new Date();
   hoje.setHours(12, 0, 0, 0);
   const L = lotes
+    .filter((l) => !num || norm(l.lote) === num)
     .filter((l) =>
       norm(l.lote + " " + (produto(l.prod)?.n || l.nome)).includes(q),
     )
-    .sort((x, y) => x.venc.localeCompare(y.venc));
+    .sort((x, y) =>
+      ordem === "num"
+        ? x.lote.localeCompare(y.lote, "pt-BR", { numeric: true })
+        : (ordem === "longe" ? -1 : 1) * x.venc.localeCompare(y.venc),
+    );
   $("#llist").innerHTML =
     L.map((l) => {
       const p = produto(l.prod);
@@ -554,6 +563,7 @@ function desenharLotes() {
               ];
       return `<div class="lote">${p?.img ? `<img src="${esc(p.img)}" alt="">` : '<span class="sem">sem foto</span>'}
       <div><b>Lote ${esc(l.lote)}</b><div>${esc(p ? p.n : l.nome)}</div><div class="v">${esc(p?.c || "")}</div></div>
+      <div><span class="v">Quantidade</span><br><b>${l.qtd ?? "—"}</b></div>
       <div><span class="v">Fabricação</span><br>${data(l.f)}</div>
       <div class="${s}"><span class="v">Validade</span><br><b>${data(l.venc)}</b><br>${txt}</div>
       <div><button data-le="${esc(l.id)}">Editar</button> <button data-lx="${esc(l.id)}">Excluir</button></div></div>`;
@@ -579,6 +589,7 @@ function abrirLote(l) {
     $("#lnome").value = l.lote;
     $("#lp").value = l.prod;
     $("#lfab").value = l.f;
+    $("#lqtd").value = l.qtd ?? "";
   }
   previa();
   $("#ld").showModal();
@@ -596,7 +607,7 @@ document
   .forEach((b) => (b.onclick = () => aba(b.dataset.aba)));
 $("#lnovo").onclick = () => abrirLote();
 $("#lcancel").onclick = () => $("#ld").close();
-$("#lq").oninput = desenharLotes;
+$("#lq").oninput = $("#lnum").oninput = $("#lord").onchange = desenharLotes;
 $("#lp").onchange = $("#lfab").onchange = previa;
 
 if (db) {
@@ -630,6 +641,7 @@ if (db) {
       prod: String(p.id),
       nome: p.n,
       f: $("#lfab").value,
+      qtd: Number($("#lqtd").value),
       venc,
     }).catch(falhaLote);
   };
@@ -644,3 +656,89 @@ if (db) {
       );
   };
 }
+
+// ===== Filtros em abas, visíveis só durante a pesquisa =====
+const filtros = document.createElement("div");
+filtros.id = "filtros";
+filtros.hidden = true;
+$("#q").parentElement.append(filtros);
+function desenharFiltros() {
+  filtros.hidden = !$("#q").value && !$("#tipo").value && !$("#ord").value;
+  filtros.innerHTML = ["tipo", "ord"]
+    .flatMap((id) =>
+      [...$("#" + id).options].map(
+        (o) =>
+          `<button type="button" data-id="${id}" data-v="${o.value}" class="${$("#" + id).value === o.value ? "on" : ""}">${o.text}</button>`,
+      ),
+    )
+    .join("");
+}
+filtros.onclick = (e) => {
+  const { id, v } = e.target.dataset;
+  if (!id) return;
+  $("#" + id).value = v;
+  draw();
+  desenharFiltros();
+};
+$("#q").addEventListener("input", desenharFiltros);
+
+// ===== Arrastar produtos para organizar (só a equipe, dentro da categoria) =====
+const linhas = (cat) =>
+  [...document.querySelectorAll("#list .i")].filter(
+    (el) => achar(el.dataset.o)?.c === cat,
+  );
+
+function gravarOrdem(cat) {
+  const itens = linhas(cat).map((el) => achar(el.dataset.o));
+  const posicoes = itens.map((p) => p.o ?? p.id).sort((x, y) => x - y);
+  itens.forEach((p, i) => (p.o = posicoes[i]));
+  P.sort((x, y) => (x.o ?? x.id) - (y.o ?? y.id));
+  save();
+  draw();
+}
+
+$("#list").addEventListener("pointerdown", (e) => {
+  const grip = e.target.closest(".grip");
+  if (!grip || !adm) return;
+  e.preventDefault();
+  const linha = grip.closest(".i");
+  const cat = achar(grip.dataset.g).c;
+  linha.classList.add("arrastando");
+  const mover = (ev) => {
+    if (ev.clientY < 70) window.scrollBy(0, -12);
+    if (ev.clientY > window.innerHeight - 70) window.scrollBy(0, 12);
+    const outras = linhas(cat).filter((el) => el !== linha);
+    if (!outras.length) return;
+    const depois = outras.find((el) => {
+      const r = el.getBoundingClientRect();
+      return ev.clientY < r.top + r.height / 2;
+    });
+    if (depois) depois.before(linha);
+    else outras.at(-1).after(linha);
+  };
+  const soltar = () => {
+    window.removeEventListener("pointermove", mover);
+    window.removeEventListener("pointerup", soltar);
+    window.removeEventListener("pointercancel", soltar);
+    gravarOrdem(cat);
+  };
+  window.addEventListener("pointermove", mover);
+  window.addEventListener("pointerup", soltar);
+  window.addEventListener("pointercancel", soltar);
+});
+
+$("#list").addEventListener("keydown", (e) => {
+  const grip = e.target.closest(".grip");
+  if (!grip || !adm || !["ArrowUp", "ArrowDown"].includes(e.key)) return;
+  e.preventDefault();
+  const id = grip.dataset.g;
+  const cat = achar(id).c;
+  const linha = grip.closest(".i");
+  const grupo = linhas(cat);
+  const alvo = grupo[grupo.indexOf(linha) + (e.key === "ArrowUp" ? -1 : 1)];
+  if (!alvo) return;
+  if (e.key === "ArrowUp") alvo.before(linha);
+  else alvo.after(linha);
+  gravarOrdem(cat);
+  document.querySelector(`.grip[data-g="${id}"]`)?.focus();
+});

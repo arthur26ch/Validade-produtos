@@ -476,3 +476,66 @@ header button.on {
   :is(#tipo, #ord) {
   display: none;
 }
+
+/* Arrastar produtos */
+.i {
+  position: relative;
+}
+body.adm .i:has(.grip) {
+  padding-left: 38px;
+}
+.grip {
+  position: absolute;
+  left: 4px;
+  top: 50%;
+  translate: 0 -50%;
+  border: 0;
+  background: none;
+  padding: 10px 8px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  color: var(--mute);
+}
+.i.arrastando {
+  background: var(--ac);
+  color: #3b2018;
+  box-shadow: 0 8px 24px #0004;
+  z-index: 2;
+}
+.i.arrastando * {
+  color: #3b2018;
+}
+
+/* Filtros e colunas dos lotes */
+#lnum {
+  width: 130px;
+}
+.lote {
+  grid-template-columns: 64px 1.4fr 0.7fr 1fr 1fr auto;
+}
+@media (max-width: 700px) {
+  .lote {
+    grid-template-columns: 64px 1fr 1fr;
+  }
+  .lote > :nth-child(n + 4) {
+    grid-column: auto;
+  }
+  .lote > :nth-child(4),
+  .lote > :last-child {
+    grid-column: 2 / -1;
+  }
+}
+
+@media (max-width: 700px) {
+  .lote {
+    grid-template-columns: 64px 1fr;
+  }
+  .lote > :nth-child(n + 2) {
+    grid-column: 2;
+  }
+  .lote > :first-child {
+    grid-row: 1 / span 5;
+    align-self: start;
+  }
+}
