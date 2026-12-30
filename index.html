@@ -16,12 +16,39 @@
       rel="stylesheet"
     />
     <link rel="stylesheet" href="style.css" />
+    <script>
+      // tema claro/escuro, lembrado neste aparelho
+      let tema = matchMedia("(prefers-color-scheme: dark)").matches
+        ? "dark"
+        : "light";
+      try {
+        tema = localStorage.getItem("validade-tema") || tema;
+      } catch (e) {}
+      document.documentElement.dataset.theme = tema;
+      addEventListener("DOMContentLoaded", () => {
+        const botao = document.getElementById("tema");
+        const rotulo = () =>
+          (botao.textContent = tema === "dark" ? "Modo claro" : "Modo noturno");
+        rotulo();
+        botao.onclick = () => {
+          tema = tema === "dark" ? "light" : "dark";
+          document.documentElement.dataset.theme = tema;
+          try {
+            localStorage.setItem("validade-tema", tema);
+          } catch (e) {}
+          rotulo();
+        };
+      });
+    </script>
   </head>
   <body>
     <header>
       <div class="w">
         <h1>Validade dos produtos</h1>
-        <div class="bar"><button id="login">Entrar (equipe)</button></div>
+        <div class="bar">
+          <button id="tema" type="button">Modo noturno</button>
+          <button id="login">Entrar (equipe)</button>
+        </div>
         <nav class="bar">
           <button data-aba="produtos" class="on">Produtos</button
           ><button data-aba="lotes">Lotes</button>

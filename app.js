@@ -561,12 +561,14 @@ function desenharLotes() {
                 r <= 5 ? "warn" : "good",
                 r === 1 ? "Falta 1 dia" : `Faltam ${r} dias`,
               ];
-      return `<div class="lote">${p?.img ? `<img src="${esc(p.img)}" alt="">` : '<span class="sem">sem foto</span>'}
-      <div><b>Lote ${esc(l.lote)}</b><div>${esc(p ? p.n : l.nome)}</div><div class="v">${esc(p?.c || "")}</div></div>
-      <div><span class="v">Quantidade</span><br><b>${l.qtd ?? "—"}</b></div>
-      <div><span class="v">Fabricação</span><br>${data(l.f)}</div>
-      <div class="${s}"><span class="v">Validade</span><br><b>${data(l.venc)}</b><br>${txt}</div>
-      <div><button data-le="${esc(l.id)}">Editar</button> <button data-lx="${esc(l.id)}">Excluir</button></div></div>`;
+      return `<div class="lote">
+      ${p?.img ? `<img class="foto" src="${esc(p.img)}" alt="">` : '<span class="foto sem">sem foto</span>'}
+      <b class="titulo">Lote ${esc(l.lote)} - ${esc(p ? p.n : l.nome)}</b>
+      <span class="categoria v">${esc(p?.c || "")}</span>
+      <div class="qtd"><span class="v">Quantidade</span> <b>${l.qtd ?? "—"}</b></div>
+      <div class="fab"><span class="v">Fabricação</span><br>${data(l.f)}</div>
+      <div class="val ${s}"><span class="v">Validade</span><br><b>${data(l.venc)}</b><br>${txt}</div>
+      <div class="acoes"><button data-le="${esc(l.id)}">Editar</button> <button data-lx="${esc(l.id)}">Excluir</button></div></div>`;
     }).join("") || "<p>Nenhum lote encontrado.</p>";
 }
 function abrirLote(l) {
