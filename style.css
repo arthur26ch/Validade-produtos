@@ -860,7 +860,7 @@ header {
   border-color: var(--ink);
 }
 
-/* Caixas de marcar (Estendida) */
+/* Caixa de marcar no formulário do produto */
 label.marcar {
   display: flex;
   align-items: center;
@@ -877,6 +877,76 @@ label.marcar input,
   margin: 0;
   accent-color: #8a5200;
 }
+
+/* Botão Estendida (chave liga/desliga) */
+#dext,
+#lext {
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 16px;
+  border: 2px solid var(--line);
+  border-radius: 16px;
+  cursor: pointer;
+  transition: background-color 0.2s, border-color 0.2s;
+}
+:is(#dext, #lext) b {
+  display: block;
+  font-size: 1.15rem;
+}
+:is(#dext, #lext) small {
+  color: var(--mute);
+}
+:is(#dext, #lext) input {
+  appearance: none;
+  width: 58px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 99px;
+  background: #b7a5a0 radial-gradient(circle closest-side, #fff 85%, #0000 90%)
+    left 3px center / 26px 26px no-repeat;
+  cursor: pointer;
+  transition: background-position 0.2s, background-color 0.2s;
+}
+:is(#dext, #lext) input:checked {
+  background-color: #8a5200;
+  background-position: right 3px center;
+}
+:is(#dext, #lext):has(:checked) {
+  border-color: #8a5200;
+  background: color-mix(in srgb, var(--ac) 70%, var(--card));
+}
+:root[data-theme="dark"] :is(#dext, #lext):has(:checked) {
+  border-color: #f0b860;
+  background: color-mix(in srgb, #f0b860 14%, var(--card));
+}
+
+/* − e + do estoque */
+.passo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.passo .total {
+  min-width: 44px;
+}
+.passo button {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 50%;
+  border-color: var(--line);
+  background: var(--ac);
+  color: #3b2018;
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1;
+}
+.passo button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
 input:disabled {
   opacity: 0.6;
 }

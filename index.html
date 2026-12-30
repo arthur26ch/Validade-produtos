@@ -199,8 +199,9 @@
           >Data de fabricação<input id="lfab" type="date" required
         /></label>
         <label class="marcar" id="lext" hidden
-          ><input type="checkbox" id="lest" />Estendida</label
-        >
+        ><span><b>Estendida</b><small>Validade de 60 dias em vez de 28</small></span
+        ><input type="checkbox" role="switch" id="lest"
+      /></label>
         <p id="lv" aria-live="polite"></p>
         <div class="bar">
           <button class="p">Salvar lote</button
@@ -240,10 +241,11 @@
         <button class="ad" id="df">Adicionar foto</button
         ><button class="ad" id="dr">Remover foto</button>
       </div>
-      <label class="marcar" id="dext" hidden
-        ><input type="checkbox" id="est-op" />Estendida</label
-      >
       <label>Data de fabricação<input type="date" id="fab" /></label>
+      <label class="marcar" id="dext" hidden
+        ><span><b>Estendida</b><small>Validade de 60 dias em vez de 28</small></span
+        ><input type="checkbox" role="switch" id="est-op"
+      /></label>
       <div id="dv" aria-live="polite"></div>
       <div class="bar">
         <button class="p" id="ok">Concluir</button

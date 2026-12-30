@@ -829,20 +829,21 @@ const miniatura = (p) =>
 function resumo(p) {
   const e = estoque[p.id];
   const itens = [...(e?.itens || [])].sort((x, y) =>
-    x.val.localeCompare(y.val),
+    (x.val || "").localeCompare(y.val || ""),
   );
   const soma = (l) => l.reduce((s, x) => s + x.q, 0);
   return {
     e,
     itens,
     total: soma(itens),
-    bons: soma(itens.filter((x) => dias(x.val) >= 0)),
+    bons: soma(itens.filter((x) => !x.val || dias(x.val) >= 0)),
     min: MINIMO,
   };
 }
 const cartao = (p, texto) =>
   `<div class="est">${miniatura(p)}<div><b>${esc(p.n)}</b><div class="v">${esc(p.c)}</div></div>${texto}</div>`;
 const linhaVal = (x) => {
+  if (!x.val) return `<div>${x.q} un. sem validade informada</div>`;
   const [s, t] = situacao(dias(x.val));
   return `<div class="${s}">${x.q} un. até ${data(x.val)} (${t})</div>`;
 };
@@ -858,7 +859,7 @@ function desenharEstoque() {
         const r = resumo(p);
         return cartao(
           p,
-          `<div class="total">${r.total}<small>no total</small></div>
+          `<div class="passo"><button type="button" class="ad" data-menos="${p.id}" aria-label="Tirar 1 de ${esc(p.n)}" ${r.total ? "" : "disabled"}>−</button><div class="total">${r.total}<small>no total</small></div><button type="button" class="ad" data-mais="${p.id}" aria-label="Adicionar 1 em ${esc(p.n)}">+</button></div>
       <details data-id="${p.id}"><summary>Validades (${r.itens.length})</summary>${r.itens.map(linhaVal).join("") || "<div>Sem estoque.</div>"}</details>
       <button class="ad" data-est="${p.id}">Editar estoque</button>`,
         );
@@ -991,11 +992,46 @@ $("#pfaltas").onclick = () => {
 function novaLinha(x = { q: "", val: "" }) {
   const d = document.createElement("div");
   d.className = "linha";
-  d.innerHTML = `<label>Quantidade<input type="number" min="0" step="1" required value="${x.q}"></label><label>Validade<input type="date" required value="${esc(x.val)}"></label><button type="button" aria-label="Remover validade">✕</button>`;
+  d.innerHTML = `<label>Quantidade<input type="number" min="0" step="1" required value="${x.q}"></label><label>Validade (opcional)<input type="date" value="${esc(x.val || "")}"></label><button type="button" aria-label="Remover validade">✕</button>`;
   d.querySelector("button").onclick = () => d.remove();
   $("#elinhas").append(d);
 }
+// Soma ou tira 1 unidade sem perguntar a validade
+function ajustar(id, passo) {
+  const itens = (estoque[id]?.itens || []).map((x) => ({ ...x }));
+  if (passo > 0) {
+    const semData = itens.find((x) => !x.val);
+    if (semData) semData.q++;
+    else itens.push({ q: 1, val: "" });
+  } else {
+    // sai primeiro o que não tem data, depois o que vence antes; vencidos por último
+    const peso = (x) => (!x.val ? 0 : dias(x.val) >= 0 ? 1 : 2);
+    const alvo = itens
+      .filter((x) => x.q > 0)
+      .sort(
+        (x, y) =>
+          peso(x) - peso(y) || (x.val || "").localeCompare(y.val || ""),
+      )[0];
+    if (!alvo) return;
+    alvo.q--;
+  }
+  const novo = { min: MINIMO, itens: itens.filter((x) => x.q > 0) };
+  estoque[id] = novo; // já vale para o próximo toque
+  desenharEstoque();
+  setDoc(doc(db, "estoque", id), novo).catch(() => {
+    $("#emsg").textContent =
+      "Não foi possível salvar o estoque. Confira a internet e o seu acesso.";
+  });
+}
 $("#elist").onclick = (ev) => {
+  const { mais, menos } = ev.target.dataset;
+  if ((mais || menos) && adm) {
+    ajustar(mais || menos, mais ? 1 : -1);
+    document
+      .querySelector(`[data-${mais ? "mais" : "menos"}="${mais || menos}"]`)
+      ?.focus({ preventScroll: true });
+    return;
+  }
   const id = ev.target.dataset.est;
   if (!id || !adm) return;
   estId = id;
@@ -1046,7 +1082,7 @@ if (db) {
         const [n, v] = d.querySelectorAll("input");
         return { q: Number(n.value), val: v.value };
       })
-      .filter((x) => x.q > 0 && x.val);
+      .filter((x) => x.q > 0);
     setDoc(doc(db, "estoque", estId), {
       min: MINIMO,
       itens,
@@ -1058,6 +1094,7 @@ if (db) {
 function relatorio() {
   desenharEstoque(); // recalcula com a data de hoje
   const escolhidos = grupos.filter(marcado);
+  $("#pmsg").className = "bad";
   $("#pmsg").textContent = escolhidos.length
     ? ""
     : "Selecione pelo menos um item para gerar o arquivo.";
@@ -1114,75 +1151,121 @@ function quebrar(x, texto, largura) {
   return linhas;
 }
 
+// Altura máxima de cada imagem; passou disso, continua em outra
+const ALTURA_MAX = 3000;
+function paginar(lista) {
+  const paginas = [];
+  let pag, y;
+  const nova = () => {
+    paginas.push((pag = []));
+    y = 190;
+  };
+  nova();
+  for (const g of lista) {
+    let titulo = false;
+    for (const i of g.itens) {
+      const precisa = 132 + (titulo ? 0 : 90);
+      if (y + precisa + 30 > ALTURA_MAX) {
+        nova();
+        titulo = false;
+      }
+      if (!titulo) {
+        pag.push({ c: g.c, itens: [] });
+        y += 90;
+        titulo = true;
+      }
+      pag.at(-1).itens.push(i);
+      y += 132;
+    }
+  }
+  return paginas;
+}
+
 $("#pimg").onclick = async () => {
   const lista = relatorio();
   if (!lista.length) return;
   const fonte = (peso, px) =>
     `${peso} ${px}px "Bricolage Grotesque", system-ui, sans-serif`;
+  const botao = $("#pimg");
+  botao.disabled = true;
   try {
     await Promise.all(
       [400, 600, 800].map((p) => document.fonts.load(fonte(p, 30))),
     );
     for (const g of lista)
       for (const i of g.itens) i.foto = await carregar(i.p.img);
-    const L = 1080,
-      c = document.createElement("canvas");
-    c.width = L;
-    c.height =
-      190 + lista.reduce((s, g) => s + 90 + g.itens.length * 132, 0) + 30;
-    const x = c.getContext("2d");
-    const escrever = (t, px, py, peso, tam, cor = "#2e1a14", alinha = "left") => {
-      x.font = fonte(peso, tam);
-      x.fillStyle = cor;
-      x.textAlign = alinha;
-      x.fillText(t, px, py);
-    };
-    const caixa = (cor, px, py, w, h) => {
-      x.fillStyle = cor;
-      x.fillRect(px, py, w, h);
-    };
-    caixa("#fffaf6", 0, 0, L, c.height);
-    caixa("#3b2018", 0, 0, L, 160);
-    escrever(tituloFolha(lista), 40, 80, 800, 54, "#ffecdc");
-    escrever("Gerado em " + agora(), 40, 125, 400, 28, "#ffecdc");
-    let y = 190;
-    for (const g of lista) {
-      escrever(g.c, 40, y + 45, 800, 38);
-      caixa("#3b2018", 40, y + 62, L - 80, 3);
-      y += 90;
-      for (const i of g.itens) {
-        if (i.foto) {
-          // recorte quadrado central, sem distorcer
-          const m = Math.min(i.foto.width, i.foto.height);
-          x.drawImage(i.foto, (i.foto.width - m) / 2, (i.foto.height - m) / 2, m, m, 40, y + 10, 110, 110);
-        } else {
-          caixa("#eeded1", 40, y + 10, 110, 110);
-          escrever("sem foto", 95, y + 72, 400, 22, "#76635e", "center");
+    const paginas = paginar(lista),
+      total = paginas.length,
+      titulo = tituloFolha(lista),
+      quando = agora(),
+      hoje = new Date().toLocaleDateString("pt-BR").replaceAll("/", "-"),
+      L = 1080;
+    for (const [n, pagina] of paginas.entries()) {
+      const c = document.createElement("canvas");
+      c.width = L;
+      c.height =
+        190 + pagina.reduce((s, g) => s + 90 + g.itens.length * 132, 0) + 30;
+      const x = c.getContext("2d");
+      const escrever = (t, px, py, peso, tam, cor = "#2e1a14", alinha = "left") => {
+        x.font = fonte(peso, tam);
+        x.fillStyle = cor;
+        x.textAlign = alinha;
+        x.fillText(t, px, py);
+      };
+      const caixa = (cor, px, py, w, h) => {
+        x.fillStyle = cor;
+        x.fillRect(px, py, w, h);
+      };
+      caixa("#fffaf6", 0, 0, L, c.height);
+      caixa("#3b2018", 0, 0, L, 160);
+      escrever(titulo, 40, 80, 800, 54, "#ffecdc");
+      escrever("Gerado em " + quando, 40, 125, 400, 28, "#ffecdc");
+      if (total > 1)
+        escrever(`Parte ${n + 1} de ${total}`, L - 40, 125, 600, 28, "#ffecdc", "right");
+      let y = 190;
+      for (const g of pagina) {
+        escrever(g.c, 40, y + 45, 800, 38);
+        caixa("#3b2018", 40, y + 62, L - 80, 3);
+        y += 90;
+        for (const i of g.itens) {
+          if (i.foto) {
+            // recorte quadrado central, sem distorcer
+            const m = Math.min(i.foto.width, i.foto.height);
+            x.drawImage(i.foto, (i.foto.width - m) / 2, (i.foto.height - m) / 2, m, m, 40, y + 10, 110, 110);
+          } else {
+            caixa("#eeded1", 40, y + 10, 110, 110);
+            escrever("sem foto", 95, y + 72, 400, 22, "#76635e", "center");
+          }
+          x.font = fonte(600, 32);
+          const nome = quebrar(x, i.p.n, 640).slice(0, 3);
+          nome.forEach((t, k) =>
+            escrever(t, 175, y + 76 - (nome.length - 1) * 19 + k * 38, 600, 32),
+          );
+          escrever(String(i.bons), L - 40, y + 62, 800, 52, "#2e1a14", "right");
+          escrever("na loja", L - 40, y + 100, 400, 24, "#76635e", "right");
+          caixa("#eeded1", 40, y + 130, L - 80, 2);
+          y += 132;
         }
-        x.font = fonte(600, 32);
-        const nome = quebrar(x, i.p.n, 640).slice(0, 3);
-        nome.forEach((t, k) =>
-          escrever(t, 175, y + 76 - (nome.length - 1) * 19 + k * 38, 600, 32),
-        );
-        escrever(String(i.bons), L - 40, y + 62, 800, 52, "#2e1a14", "right");
-        escrever("na loja", L - 40, y + 100, 400, 24, "#76635e", "right");
-        caixa("#eeded1", 40, y + 130, L - 80, 2);
-        y += 132;
       }
-    }
-    c.toBlob((blob) => {
-      if (!blob) {
-        $("#pmsg").textContent = "Não foi possível gerar a imagem. Use o PDF.";
-        return;
-      }
+      const blob = await new Promise((ok) => c.toBlob(ok));
+      if (!blob) throw new Error("imagem vazia");
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = `producao-${new Date().toLocaleDateString("pt-BR").replaceAll("/", "-")}.png`;
+      a.download = `producao-${hoje}${total > 1 ? "-parte-" + (n + 1) : ""}.png`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-    });
+      // pausa curta para o navegador não descartar o próximo download
+      await new Promise((ok) => setTimeout(ok, 500));
+    }
+    if (total > 1) {
+      $("#pmsg").className = "v";
+      $("#pmsg").textContent =
+        `Foram geradas ${total} imagens. Se o navegador perguntar, permita baixar vários arquivos.`;
+    }
   } catch (e) {
     $("#pmsg").textContent = "Não foi possível gerar a imagem. Use o PDF.";
+  } finally {
+    botao.disabled = false;
   }
 };
 
@@ -1211,7 +1294,7 @@ function vencimentos() {
       });
   for (const p of P)
     for (const x of estoque[p.id]?.itens || [])
-      juntar(x.val, { p, txt: `Estoque da loja: ${x.q} un.` });
+      if (x.val) juntar(x.val, { p, txt: `Estoque da loja: ${x.q} un.` });
   return mapa;
 }
 
