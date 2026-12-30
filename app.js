@@ -841,7 +841,7 @@ function desenharEstoque() {
       .map((r) =>
         cartao(
           r.p,
-          `<div class="total warn">${r.bons}<small>mínimo ${r.min}</small></div>`,
+          `<div class="total warn">${r.bons}<small>na loja</small></div>`,
         ),
       )
       .join("") || nada;
