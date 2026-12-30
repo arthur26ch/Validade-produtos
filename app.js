@@ -844,13 +844,33 @@ function desenharEstoque() {
         ),
       )
       .join("") || nada;
+  // Produção: junta a versão "estendida" com o produto normal de mesmo nome
+  const semExtendido = (s) =>
+    s
+      .replace(/[\s\-–]*[([]?\s*e[xs]tendid[oa]\s*[)\]]?/gi, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  const grupos = new Map();
+  controlados.forEach((r) => {
+    const p = {
+      ...r.p,
+      n: semExtendido(r.p.n),
+      c: semExtendido(r.p.c) || r.p.c,
+    };
+    const normal = p.n === r.p.n;
+    const chave = norm(p.c + "|" + p.n).replace(/\s+/g, "");
+    const g = grupos.get(chave) || { p, bons: 0, min: r.min, normal };
+    g.bons += r.bons;
+    if (normal) Object.assign(g, { p, min: r.min, normal });
+    else if (!g.normal) g.min = Math.max(g.min, r.min);
+    grupos.set(chave, g);
+  });
   $("#plist").innerHTML =
-    pouco
-      .map((r) =>
-        cartao(
-          r.p,
-          `<div class="total">${r.min - r.bons}<small>produzir</small></div>`,
-        ),
+    [...grupos.values()]
+      .filter((g) => g.bons < g.min)
+      .sort((x, y) => x.bons - y.bons)
+      .map((g) =>
+        cartao(g.p, `<div class="total">${g.bons}<small>na loja</small></div>`),
       )
       .join("") || "<p>Nada para produzir agora.</p>";
 }
