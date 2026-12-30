@@ -1,14 +1,14 @@
 :root {
   color-scheme: light;
-  --bg: #f7f4f6;
+  --bg: #fffaf6;
   --card: #fff;
   --ink: #2e1a14;
   --mute: #76635e;
-  --line: #e7dee2;
+  --line: #eeded1;
   --top: #3b2018;
   --ontop: #fff;
-  --ac: #4f6b1f;
-  --onac: #fff;
+  --ac: #ffecdc;
+  --onac: #3b2018;
   --a: #8a5200;
   --r: #14678a;
   --c: #4b47a8;
@@ -25,8 +25,8 @@
     --mute: #b7a5a0;
     --line: #41322e;
     --top: #110b0a;
-    --ac: #b5d477;
-    --onac: #1b1412;
+    --ac: #ffecdc;
+    --onac: #3b2018;
     --a: #f0b860;
     --r: #77c6e8;
     --c: #b4b1ff;
@@ -40,8 +40,8 @@
   --mute: #b7a5a0;
   --line: #41322e;
   --top: #110b0a;
-  --ac: #b5d477;
-  --onac: #1b1412;
+  --ac: #ffecdc;
+  --onac: #3b2018;
   --a: #f0b860;
   --r: #77c6e8;
   --c: #b4b1ff;
@@ -340,4 +340,139 @@ body:not(.adm) .ad {
   .lote > :nth-child(n + 4) {
     grid-column: 2 / -1;
   }
+}
+
+/* Visual marrom e creme */
+:root {
+  --borda: #3b2018;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --borda: #ffecdc;
+  }
+}
+:root[data-theme="dark"] {
+  --borda: #ffecdc;
+}
+.p {
+  border-color: var(--borda);
+}
+.good {
+  color: var(--ink);
+}
+:focus-visible {
+  outline-color: var(--borda);
+}
+.i:hover {
+  box-shadow: inset 4px 0 0 var(--borda);
+}
+header .on {
+  border-color: #ffecdc;
+}
+#chips .on {
+  background: #3b2018;
+  color: #ffecdc;
+  border-color: var(--borda);
+}
+/* Filtros que aparecem ao pesquisar */
+#tipo,
+#ord {
+  display: none;
+}
+#q {
+  border-radius: 99px;
+  padding: 8px 16px;
+}
+#filtros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: 100%;
+  animation: sobe 0.25s ease;
+}
+#filtros[hidden] {
+  display: none;
+}
+#filtros button {
+  font-size: 0.8rem;
+  padding: 4px 11px;
+  border-radius: 99px;
+}
+#filtros button.on {
+  background: #ffecdc;
+  color: #3b2018;
+  border-color: var(--borda);
+  font-weight: 600;
+}
+
+/* Marrom e creme */
+.p {
+  border-color: var(--ink);
+}
+.good {
+  color: var(--ink);
+}
+.i:hover {
+  box-shadow: inset 4px 0 0 var(--top);
+  background: color-mix(in srgb, var(--ac) 45%, var(--card));
+}
+:root[data-theme="dark"] .i:hover {
+  background: var(--card);
+  box-shadow: inset 4px 0 0 var(--ac);
+}
+:focus-visible {
+  outline-color: var(--ink);
+}
+header {
+  color: #ffecdc;
+}
+header :focus-visible {
+  outline-color: #ffecdc;
+}
+header button {
+  background: transparent;
+  color: #ffecdc;
+  border-color: #ffecdc80;
+  padding: 6px 16px;
+}
+header button.on {
+  background: #ffecdc;
+  color: #3b2018;
+  border-color: #ffecdc;
+}
+#chips .on {
+  background: var(--top);
+  color: #ffecdc;
+  border-color: var(--top);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) #chips .on {
+    background: #ffecdc;
+    color: #3b2018;
+  }
+  :root:not([data-theme="light"]) .i:hover {
+    background: var(--card);
+    box-shadow: inset 4px 0 0 var(--ac);
+  }
+}
+
+/* Filtros compactos: aparecem só ao pesquisar ou quando há um filtro escolhido */
+#q {
+  border-radius: 99px;
+  padding: 8px 16px;
+}
+#tipo,
+#ord {
+  font-size: 0.8rem;
+  padding: 4px 10px;
+  border-radius: 99px;
+  background-color: var(--ac);
+  color: #3b2018;
+  animation: abre 0.2s ease;
+}
+.bar:not(:focus-within):has(#q:placeholder-shown):has(
+    #tipo option:first-child:checked
+  ):has(#ord option:first-child:checked)
+  :is(#tipo, #ord) {
+  display: none;
 }
